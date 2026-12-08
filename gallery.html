@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robotics — Realistic Humanoid Designs</title>
+<style>
+body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1.5rem; background: #0f1117; color: #e8eaed; line-height: 1.6; }
+h1, h2, h3 { color: #fff; }
+h1 { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.subtitle { color: #9aa0a6; margin-bottom: 2rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 2rem 0; }
+.gallery img { width: 100%; height: 220px; object-fit: cover; border-radius: 12px; border: 1px solid #333; }
+.gallery .caption { font-size: 0.85rem; color: #9aa0a6; text-align: center; margin-top: 0.4rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { border: 1px solid #333; padding: 0.6rem; text-align: left; }
+th { background: #1a1d27; }
+.note { background: #1a1d27; padding: 1rem; border-radius: 8px; border-left: 3px solid #4a9eff; margin: 1rem 0; }
+a { color: #8ab4f8; }
+.section { margin: 3rem 0; }
+</style>
+</head>
+<body>
+<h1>Humanoid Robotics</h1>
+<p class="subtitle">Realistic designs based on actual platforms (Optimus, Unitree G1, 1X NEO, Agility Digit) — size categories, architectural differences, and assembly notes.</p>
+
+<div class="gallery">
+  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/optimus-style.jpg" alt="Optimus-style"><div class="caption">Optimus-style (rotary actuators + rigid panels)</div></div>
+  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/g1-style.jpg" alt="G1-style"><div class="caption">Unitree G1-style (compact research, sensors on head)</div></div>
+  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/neo-style.jpg" alt="NEO-style"><div class="caption">1X NEO-style (soft lattice body, tendon drives)</div></div>
+  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/digit-style.jpg" alt="Digit-style"><div class="caption">Digit-style (industrial, task-specific end effectors)</div></div>
+</div>
+
+<div class="section">
+<h2>Architectural Differences (Real Designs)</h2>
+<div class="note">
+<strong>Actuation</strong>: Most platforms (Unitree, Figure, Optimus) use rotary electric motors + high-ratio reducers (harmonic or planetary). 1X NEO is an outlier with tendon-drive actuators for softer, safer motion.<br><br>
+<strong>Body</strong>: Rigid aluminum/composite frames dominate. NEO uses soft lattice polymer covering for home impact absorption and pinch-proof joints.<br><br>
+<strong>End effectors</strong>: Industrial robots like Digit use specialized tote/bin grippers. Research and general-purpose platforms (G1, Figure, Optimus) push multi-finger dexterous hands.<br><br>
+<strong>Sensors</strong>: G1 ships with depth camera + 3D LiDAR. NEO uses dual high-res stereo fisheye cameras. Industrial units prioritize reliability over high-DoF sensing.
+</div>
+</div>
+
+<div class="section">
+<h2>Robots by Size</h2>
+<h3>Micro / Small (~1.2–1.35 m)</h3>
+<table>
+<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
+<tr><td>Unitree G1</td><td>1.32 m</td><td>~35 kg</td><td>Low-inertia PMSM, optional Dex3-1 hands, LiDAR + depth cam</td><td>Shipping (~$13.5k+)</td></tr>
+<tr><td>Unitree R1</td><td>~1.20 m</td><td>~25 kg</td><td>Ultra-light entry</td><td>Shipping</td></tr>
+<tr><td>AgiBot X2</td><td>~1.31 m</td><td>~35 kg</td><td>Compact research</td><td>Shipping</td></tr>
+</table>
+
+<h3>Medium (Human-scale ~1.65–1.75 m)</h3>
+<table>
+<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
+<tr><td>1X NEO</td><td>1.68 m</td><td>~30 kg</td><td>Soft lattice polymer, tendon drives, IP68 hands, self-charge</td><td>Shipping 2026</td></tr>
+<tr><td>Figure 03</td><td>1.68 m</td><td>~60 kg</td><td>Electric, Helix AI for home tasks</td><td>Pilots</td></tr>
+<tr><td>Tesla Optimus</td><td>~1.73 m</td><td>~57 kg</td><td>Custom rotary + reducers, high-volume focus</td><td>Prototypes</td></tr>
+<tr><td>Agility Digit</td><td>1.75 m</td><td>65 kg</td><td>Specialized tote grippers, industrial RaaS, 65k+ hours</td><td>Production</td></tr>
+<tr><td>Apptronik Apollo</td><td>1.73 m</td><td>73 kg</td><td>Scalable industrial platform</td><td>Pilots</td></tr>
+</table>
+
+<h3>Large (~1.80 m+)</h3>
+<table>
+<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
+<tr><td>Unitree H1/H2</td><td>1.80 m</td><td>47–70 kg</td><td>Higher torque, running-capable</td><td>Shipping</td></tr>
+<tr><td>Atlas (electric)</td><td>~1.90 m</td><td>~90 kg</td><td>360° continuous joints, extremely dynamic</td><td>Pilots</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Assembly Notes (Aligned with Real Architectures)</h2>
+<p>Full step-by-step is in the <a href="https://github.com/naps000/robotics/blob/main/ASSEMBLY.md">GitHub ASSEMBLY.md</a>. Key differences by design:</p>
+<ul>
+<li><strong>Rotary + harmonic platforms</strong> (most common): actuator modules → reducers → skeleton joints → sensors/compute → hands → covers.</li>
+<li><strong>Tendon systems</strong> (NEO-style): focus on soft outer structure first, then tensioning tendon drives and soft lattice covering.</li>
+<li><strong>Industrial logistics</strong> (Digit-style): prioritize specialized end effectors and power systems for continuous operation over general dexterity.</li>
+</ul>
+<p><a href="https://github.com/naps000/robotics">Full repo on GitHub</a></p>
+</div>
+</body>
+</html>

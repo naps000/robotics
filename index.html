@@ -2,82 +2,599 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Robotics — Realistic Humanoid Designs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humanoid Service Bay</title>
+<meta name="claude:search" content="An interactive 3D service bay for a humanoid robot. Orbit a schematic model scaled to real production humanoids from a roster (micro, medium and large), switch between actual, blueprint and x-ray views, pull the ten systems apart with an explode slider, tap parts to peel layers, and rebuild the unit stage by stage from a work order. Styled like a game HUD or mechanic shop terminal, with assembly steps and fault lists per component.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Barlow+Semi+Condensed:wght@400;500;600&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 0 auto; padding: 1.5rem; background: #0f1117; color: #e8eaed; line-height: 1.6; }
-h1, h2, h3 { color: #fff; }
-h1 { font-size: 2.2rem; margin-bottom: 0.5rem; }
-.subtitle { color: #9aa0a6; margin-bottom: 2rem; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 2rem 0; }
-.gallery img { width: 100%; height: 220px; object-fit: cover; border-radius: 12px; border: 1px solid #333; }
-.gallery .caption { font-size: 0.85rem; color: #9aa0a6; text-align: center; margin-top: 0.4rem; }
-table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
-th, td { border: 1px solid #333; padding: 0.6rem; text-align: left; }
-th { background: #1a1d27; }
-.note { background: #1a1d27; padding: 1rem; border-radius: 8px; border-left: 3px solid #4a9eff; margin: 1rem 0; }
-a { color: #8ab4f8; }
-.section { margin: 3rem 0; }
+/* Plan: one-screen shop terminal. 3D bay is the hero; a rail of ten numbered systems; a job-card sheet.
+   The whole terminal re-skins with the view mode: shop floor (actual), cyanotype (blueprint), phosphor (x-ray). */
+:root{color-scheme:dark;
+  --bg:#141619;--stage:#1b1e22;--panel:#1a1d21;--line:#343a42;--ink:#ece9e2;--dim:#8d939b;--accent:#ff6a1a;--accent-ink:#14100c;--ok:#7bd88f;
+  --f-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--f-body:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;--f-mono:"Martian Mono",ui-monospace,Menlo,monospace}
+body[data-mode="blue"]{--bg:#0c3183;--stage:#113c9c;--panel:#0d357f;--line:rgba(234,242,255,.3);--ink:#f3f7ff;--dim:#a9c1f2;--accent:#ffd84a;--accent-ink:#0c2a6e}
+body[data-mode="xray"]{--bg:#04070a;--stage:#060b10;--panel:#091118;--line:#1b2c39;--ink:#d9f4ff;--dim:#6c8a9c;--accent:#4be3ff;--accent-ink:#031016}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--f-body);overflow:hidden;transition:background .35s,color .35s}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font:400 10px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(250px,45%) auto minmax(0,1fr)}
+@media (min-width:900px){.app{grid-template-rows:auto minmax(0,1fr);grid-template-columns:232px minmax(0,1fr) 380px}
+  .top{grid-column:1/-1}.rail{grid-column:1;grid-row:2}.stage{grid-column:2;grid-row:2}.sheet{grid-column:3;grid-row:2}}
 </style>
 </head>
-<body>
-<h1>Humanoid Robotics</h1>
-<p class="subtitle">Realistic designs based on actual platforms (Optimus, Unitree G1, 1X NEO, Agility Digit) — size categories, architectural differences, and assembly notes.</p>
+<body data-mode="solid">
+<div class="app">
 
-<div class="gallery">
-  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/optimus-style.jpg" alt="Optimus-style"><div class="caption">Optimus-style (rotary actuators + rigid panels)</div></div>
-  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/g1-style.jpg" alt="G1-style"><div class="caption">Unitree G1-style (compact research, sensors on head)</div></div>
-  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/neo-style.jpg" alt="NEO-style"><div class="caption">1X NEO-style (soft lattice body, tendon drives)</div></div>
-  <div><img src="https://raw.githubusercontent.com/naps000/robotics/main/images/digit-style.jpg" alt="Digit-style"><div class="caption">Digit-style (industrial, task-specific end effectors)</div></div>
+<style>
+.top{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:4px;opacity:.9;
+  background:repeating-linear-gradient(-45deg,var(--accent) 0 8px,transparent 8px 16px)}
+.brand{font:800 22px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.brand i{font-style:normal;color:var(--accent)}
+.top .mono{color:var(--dim)}
+.top .mono{white-space:nowrap}.top .stat{margin-left:auto;text-align:right}
+@media (max-width:520px){.brand{font-size:19px}.top .bay{display:none}}
+.top .stat b{color:var(--ink);font-weight:600}
+</style>
+<header class="top">
+  <div class="brand">Naps000<i>/</i>Robotics</div>
+  <div class="mono bay">Service bay 01</div>
+  <div class="mono stat">Stage <b id="hudStage">10/10</b><br>Parts on unit <b id="hudParts"></b></div>
+</header>
+
+<style>
+.stage{position:relative;background:var(--stage);min-height:0;overflow:hidden;transition:background .35s}
+body[data-mode="blue"] .stage{background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:24px 24px}
+body[data-mode="solid"] .stage{background-image:radial-gradient(ellipse at 50% 38%,#2a2e34 0,transparent 62%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.corner{position:absolute;width:16px;height:16px;border:2px solid var(--accent);pointer-events:none}
+.c1{left:8px;top:8px;border-right:0;border-bottom:0}.c2{right:8px;top:8px;border-left:0;border-bottom:0}
+.c3{left:8px;bottom:8px;border-right:0;border-top:0}.c4{right:8px;bottom:8px;border-left:0;border-top:0}
+.modes{position:absolute;left:16px;top:16px;display:flex;border:1px solid var(--line);background:var(--panel)}
+.modes button{padding:8px 10px;font:600 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.modes button+button{border-left:1px solid var(--line)}
+.modes button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.explode{position:absolute;left:16px;right:16px;bottom:16px;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line)}
+.explode label{color:var(--dim);white-space:nowrap}
+.explode output{min-width:4ch;text-align:right;color:var(--accent)}
+.explode input{flex:1;min-width:0;accent-color:var(--accent);height:24px}
+.unit{position:absolute;left:16px;top:54px;color:var(--ink);pointer-events:none}.unit b{color:var(--accent);font-weight:600}
+.tag{position:absolute;left:0;top:0;pointer-events:none;padding:4px 7px;background:var(--accent);color:var(--accent-ink);font:600 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;transform:translate(-999px,-999px)}
+.tag::before{content:"";position:absolute;left:-18px;top:50%;width:18px;height:1px;background:var(--accent)}
+.dim{position:absolute;left:0;top:0;pointer-events:none;color:var(--ink);white-space:nowrap;display:none;transform:translate(-999px,-999px)}
+body[data-mode="blue"] .dim{display:block}
+.hint{position:absolute;right:16px;top:20px;color:var(--dim);text-align:right;pointer-events:none;transition:opacity .5s}
+@media (max-width:620px){.hint{top:auto;bottom:66px;left:16px;right:auto;text-align:left}}
+.stamp{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) rotate(-7deg);padding:6px 14px;border:3px solid var(--ok);color:var(--ok);font:800 30px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s}
+.stamp.on{opacity:1}
+.block{position:absolute;right:16px;bottom:64px;border:1px solid var(--ink);display:none;grid-template-columns:auto auto;pointer-events:none}
+.block span{padding:4px 8px;border:1px solid var(--line)}
+@media (min-width:700px){body[data-mode="blue"] .block{display:grid}}
+</style>
+<section class="stage" id="stage" aria-label="3D service bay">
+  <canvas id="gl"></canvas>
+  <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+  <div class="modes" role="group" aria-label="View mode">
+    <button id="m-solid" data-mode="solid" aria-pressed="true">Actual</button>
+    <button id="m-blue" data-mode="blue" aria-pressed="false">Blueprint</button>
+    <button id="m-xray" data-mode="xray" aria-pressed="false">X-ray</button>
+  </div>
+  <div class="unit mono" id="unit"></div>
+  <div class="hint mono" id="hint">Drag to orbit<br>Tap a part to peel a layer</div>
+  <div class="tag" id="tag"></div>
+  <div class="dim mono" id="dim"></div>
+  <div class="block mono"><span>Unit</span><span id="blkUnit"></span><span>Source</span><span>ASSEMBLY.md</span><span>Scale</span><span>Schematic, not CAD</span></div>
+  <div class="stamp" id="stamp">Cleared for deployment</div>
+  <div class="explode">
+    <label class="mono" for="ex">Explode</label>
+    <input id="ex" type="range" min="0" max="100" value="0">
+    <output class="mono" id="exv" for="ex">0%</output>
+  </div>
+</section>
+
+<style>
+.rail{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:none;min-width:0}
+.rail::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border:1px solid var(--line);text-align:left;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.chip .n{font:800 20px/1 var(--f-display);color:var(--dim);min-width:22px}
+.chip .t{font:600 13px/1.1 var(--f-body);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.chip .sw{width:4px;align-self:stretch;background:var(--c)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip[aria-pressed="true"] .n{color:var(--accent-ink)}
+.chip.off .t{opacity:.45}
+@media (min-width:900px){.rail{flex-direction:column;overflow:auto;border:0;border-right:1px solid var(--line);padding:16px}.chip{padding:9px 10px 9px 8px}}
+</style>
+<nav class="rail" id="rail" aria-label="Systems"></nav>
+
+<style>
+.sheet{overflow-y:auto;padding:16px 16px 28px;min-height:0;background:var(--bg);transition:background .35s}
+@media (min-width:900px){.sheet{border-left:1px solid var(--line);padding:20px 20px 32px}}
+.sheet h2{font:800 34px/.95 var(--f-display);text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+.sheet h3{font:600 10px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:22px 0 8px;display:flex;align-items:center;gap:8px}
+.sheet h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.head{display:flex;gap:12px;align-items:flex-end}
+.head .big{font:800 64px/.8 var(--f-display);color:var(--accent)}
+.lede{margin:12px 0 0;max-width:46ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pill{padding:4px 7px;border:1px solid var(--line);color:var(--dim)}
+.pill.on{border-color:var(--ok);color:var(--ok)}
+.ab{display:grid;grid-template-columns:28px 1fr;gap:0 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
+.ab b{font:800 24px/1 var(--f-display);color:var(--accent)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;border-top:1px solid var(--line)}
+.steps button{display:grid;grid-template-columns:28px 1fr 18px;gap:0 10px;width:100%;text-align:left;padding:9px 0;align-items:baseline}
+.steps button::before{content:counter(s);font:600 11px/1.6 var(--f-mono);color:var(--dim)}
+.steps button::after{content:"";width:12px;height:12px;border:1px solid var(--dim);align-self:center}
+.steps li.done button{color:var(--dim)}
+.steps li.done button::after{background:var(--ok);border-color:var(--ok)}
+.faults{list-style:none;margin:0;padding:0}
+.faults li{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:6px 0;border-top:1px dashed var(--line);align-items:baseline}
+.faults code{font:600 10px/1.6 var(--f-mono);color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{padding:10px 14px;border:1px solid var(--ink);font:600 13px/1 var(--f-body);text-transform:uppercase;letter-spacing:.06em;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn[disabled]{opacity:.35;cursor:not-allowed}
+.wo{list-style:none;margin:0;padding:0}
+.wo li{border-top:1px solid var(--line)}
+.wo button{display:grid;grid-template-columns:34px 1fr auto;gap:0 8px;width:100%;text-align:left;padding:8px 0;align-items:baseline}
+.wo .n{font:800 22px/1 var(--f-display);color:var(--dim)}
+.wo .s{color:var(--dim)}
+.wo li.done .n{color:var(--ok)}.wo li.done .s{color:var(--ok)}
+.wo li.next .n,.wo li.next .s{color:var(--accent)}
+.bar{height:6px;background:var(--line);margin-top:14px}.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:14px 0 0;border-top:1px solid var(--line)}
+.spec div{padding:7px 0;border-bottom:1px solid var(--line);min-width:0}
+.spec dt{font:400 10px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.spec dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.ros{list-style:none;margin:0;padding:0}
+.ros li{border-top:1px solid var(--line)}
+.ros button{display:grid;grid-template-columns:46px 1fr auto;gap:0 8px;width:100%;text-align:left;padding:8px 0;align-items:center}
+.ros .n{font:800 24px/1 var(--f-display);color:var(--dim)}
+.ros .m{display:block;color:var(--dim);font-size:13px}
+.ros li.cur .n{color:var(--accent)}.ros li.cur button{font-weight:600}
+.st{padding:3px 6px;border:1px solid var(--line);color:var(--dim)}.st.ship,.st.prod{border-color:var(--ok);color:var(--ok)}.st.early,.st.order{border-color:var(--accent);color:var(--accent)}
+.foot{margin-top:24px;color:var(--dim)}.foot a{color:var(--ink)}
+</style>
+<aside class="sheet" id="sheet" aria-live="polite"></aside>
+
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+"use strict";
+/* ---------- content: from ASSEMBLY.md and the repo's fault list ---------- */
+var SYS=[
+{id:'act',short:'Actuators',name:'Rotary actuators / joint motors',c:'#ff6a1a',unit:'joint modules',
+ role:'Every joint that moves is one of these: motor, encoder and driver in a sealed housing that turns current into torque.',
+ a:'Bare motor stator/rotor + housing',b:'Qualified actuator module ready for joint mounting.',
+ steps:['Wind stator coils and insert rotor with magnets.','Assemble bearings, seals, and encoder (absolute or incremental).','Integrate motor driver board (or prepare for external).','Pot and seal electronics; torque-test and thermal-cycle.','Calibrate encoder zero and current limits.'],
+ faults:['Overheating under continuous load','Torque drop at high speeds','Backlash and precision loss','High power draw / low efficiency','Durability under millions of cycles','Scaling cost and supply chain']},
+{id:'red',short:'Reducers',name:'Harmonic drives / reducers',c:'#c3cad2',unit:'reducers',
+ role:'Trades motor speed for joint torque. Its backlash grade sets how precisely a limb can hold a position.',
+ a:'Wave generator, flex spline, circular spline',b:'Backlash-specified reducer ready to bolt to actuator.',
+ steps:['Precision-machine and heat-treat spline components.','Assemble wave generator with bearing.','Mesh flex spline into circular spline under controlled preload.','Lubricate and seal; run-in under load.','Measure backlash and efficiency; grade units.'],
+ faults:['Wear and increasing backlash over time','Noise and vibration','Limited lifespan under peak torque','Tight manufacturing tolerances required','Heat generation in continuous use']},
+{id:'frm',short:'Frame',name:'Structural frame / skeleton',c:'#6b737d',unit:'links',
+ role:'The load path. Every other system bolts to these links, so alignment here decides alignment everywhere.',
+ a:'CNC-machined or cast links (pelvis, torso, thigh, shin, arm segments)',b:'Rigid skeleton ready for actuator and sensor installation.',
+ steps:['Deburr, clean, and apply surface treatment (anodize, paint, or coating).','Install hard points, inserts, and cable channels.','Dry-fit all links with temporary fasteners; check kinematic alignment.','Torque structural bolts to spec; add Loctite or locking features.','Weigh and balance subassemblies (torso, legs, arms).'],
+ faults:['Strength-to-weight ratio tradeoffs','Vibration and resonance issues','Fatigue cracking at joints','Assembly tolerance stack-up','Material cost at volume']},
+{id:'bat',short:'Battery',name:'Battery pack / power system',c:'#f2c21a',unit:'pack parts',
+ role:'The only energy source on board: matched cells, BMS, fuses, contactors and cooling in one chassis-mounted pack.',
+ a:'Individual cells + BMS board',b:'Certified pack with connectors ready for chassis mount.',
+ steps:['Sort and match cells by capacity/impedance.','Weld or bond cells into modules; install thermal sensors.','Integrate BMS, fuses, contactors, and cooling plates.','Assemble pack housing; pressure-test and insulation-test.','Charge/discharge cycle and validate SOC estimation.'],
+ faults:['Limited energy density, short runtime','Thermal runaway / safety risk','Weight penalty','Slow charging','Cycle life degradation','Cooling system complexity']},
+{id:'sen',short:'Sensors',name:'Sensors: IMU, force/torque, cameras, tactile',c:'#35d0ff',unit:'sensors',
+ role:'Balance from the IMU, contact from force/torque at wrists and ankles, sight from stereo cameras, touch from fingertip arrays.',
+ a:'Bare sensor dies/modules',b:'Calibrated sensor suite feeding the compute stack.',
+ steps:['Mount IMUs on rigid plates with known orientation.','Install force/torque sensors at wrists/ankles with strain-relief.','Align stereo cameras and calibrate extrinsics.','Embed tactile arrays into fingertips or skin.','Route sensor cables and verify continuity + noise floor.'],
+ faults:['Drift and calibration loss','Sensor noise and latency','Environmental sensitivity (dust, lighting, temperature)','High cost of high-precision units','Data fusion complexity','Failure modes under impact or overload']},
+{id:'hnd',short:'Hands',name:'Dexterous hands / end effectors',c:'#a7aeb6',unit:'hand parts',
+ role:'Where the robot does useful work. Finger linkages on small actuators, tactile tips, and a wrist force sensor.',
+ a:'Finger linkages, small actuators, palm structure',b:'Fully functional hand ready to bolt to forearm.',
+ steps:['Assemble finger phalanges with miniature reducers.','Install tendon or direct-drive actuators; tension and align.','Mount tactile sensors and fingertip covers.','Integrate wrist force sensor and connector.','Run grasp cycles; measure force and position accuracy.'],
+ faults:['High degrees of freedom, control difficulty','Grip reliability on varied objects','Finger durability and wear','Cost and complexity of actuators in small space','Limited payload','Tactile sensing integration challenges']},
+{id:'cpu',short:'Compute',name:'Compute / AI hardware',c:'#1fb589',unit:'module parts',
+ role:'Runs perception and policy on board: an accelerator carrier board, cooled and shielded, on high-speed buses to everything else.',
+ a:'SoC boards, memory, storage, power regulators',b:'Compute module ready for sensor and actuator integration.',
+ steps:['Assemble carrier board with AI accelerator (e.g., Jetson-class or custom).','Install cooling (heat pipes, fans, or liquid).','Flash base OS and real-time kernel.','Mount in shielded enclosure; connect high-speed buses.','Validate boot, thermal limits, and network.'],
+ faults:['Power consumption and heat','Real-time latency for control loops','Cost of capable edge AI chips','Software-hardware integration issues','Thermal throttling under load']},
+{id:'har',short:'Harness',name:'Wiring harness / electronics',c:'#e2483b',unit:'harness runs',
+ role:'Power and data to every limb, routed through the frame’s cable channels with strain relief and service loops.',
+ a:'Cut wires, connectors, PCBs',b:'Fully routed, tested harness network.',
+ steps:['Design and fabricate custom harnesses per limb.','Crimp, solder, and overmold connectors.','Route through cable channels with strain relief and service loops.','Install distribution boards and fuses.','Continuity, insulation, and high-pot test entire harness.'],
+ faults:['Connection reliability under motion/flex','Weight and routing complexity','EMI / signal integrity','Single points of failure','Assembly time and error rate']},
+{id:'skn',short:'Skin',name:'Skin / outer covering',c:'#bdbab3',unit:'panels',
+ role:'Protective shell over a soft impact layer. Keeps the internals sealed and comes off panel by panel for service.',
+ a:'Molded polymer panels or fabric',b:'Aesthetic and protective skin installed.',
+ steps:['Thermoform or injection-mold outer shells.','Install soft lattice or foam underlayer for impact absorption.','Integrate any embedded sensors or lighting.','Fit and trim panels; add fasteners or magnets.','Final appearance inspection and sealing.'],
+ faults:['Durability and abrasion resistance','Waterproofing vs breathability','Integration with tactile sensors','Maintenance and replacement','Aesthetic vs functional tradeoffs']},
+{id:'sw',short:'Software',name:'Software / control stack',c:'#7af0ff',unit:'controlled joints',
+ role:'Firmware, middleware and learned policies. Nothing above moves until this layer is calibrated to the hardware. Shown as a control ring on every joint.',
+ a:'Bare metal / base OS',b:'Fully commissioned robot ready for deployment.',
+ steps:['Deploy real-time control firmware to actuators.','Install middleware (ROS 2 or custom) and sensor drivers.','Load locomotion and manipulation policies.','Run hardware-in-the-loop calibration (joint offsets, mass properties).','Execute full-system functional tests (stand, walk, grasp).'],
+ faults:['Locomotion stability on uneven terrain','Manipulation success rate in unstructured environments','Safety (collision avoidance, force limiting)','Sim-to-real gap','AI error rates and recovery','OTA update reliability and rollback']}
+];
+var STAGES=[
+ ['Skeleton + structural fasteners',['frm']],['Actuators + reducers into joints',['act','red']],['Battery and power distribution',['bat']],
+ ['Wiring harness and electronics',['har']],['Sensors and compute',['sen','cpu']],['Hands and end effectors',['hnd']],
+ ['Skin / covers',['skn']],['Software bring-up and calibration',['sw']],['Full functional and safety testing',[]],['Final inspection and packaging',[]]];
+var NP='Not published';
+var UNITS=[
+{id:'atlas',hand:'Tactile fingers and palm',n:'Atlas (Electric)',m:'Boston Dynamics',c:'US',cls:2,h:190,w:90,dof:'56',pay:'50 kg peak / 30 kg sustained',bat:'4 h, swappable',price:NP,st:'prod',note:'IP67 rated. 2026 units are committed to Hyundai and Google DeepMind.'},
+{id:'h2',lay:{leg:6,arm:7,waist:3,head:2},leg:.574,legs:'1,045 mm thigh + calf',nohand:1,hand:'None on base, optional dexterous hands',n:'H2',m:'Unitree',c:'China',cls:2,h:180,hs:'~180 cm',w:70,ws:'~70 kg',dof:'31',pay:NP,bat:'0.972 kWh, ~3 h',price:'$29,900',st:'ship',note:'Shipping since April 2026.'},
+{id:'h1',lay:{leg:5,arm:4,waist:1,head:0},leg:.443,legs:'800 mm thigh + calf',nohand:1,hand:'None on base, optional',n:'H1',m:'Unitree',c:'China',cls:2,h:180,w:47,dof:'19',pay:'~30 kg (reported)',bat:'~1.5 h',price:'~$90,000',st:'ship',note:'Earlier full-size Unitree platform, still sold alongside the H2.'},
+{id:'walker',hand:'11 DoF per hand',n:'Walker S2',m:'UBTECH',c:'China',cls:1,h:176,hs:'176 cm (press)',w:73,ws:'~73 kg (press)',dof:'52 (press)',pay:'15 kg',bat:'Dual hot-swap packs',price:'Enterprise quote',st:'ship',note:'Mass production since Nov 2025. 921 units in H1 2026. Airbus is a named customer.'},
+{id:'digit',n:'Digit',m:'Agility Robotics',c:'US',cls:1,h:175,w:65,ws:'~65 kg',dof:NP,pay:'16 kg',bat:'4 h',price:'Robots-as-a-service',st:'ship',note:'Deployed with GXO, Schaeffler, Toyota Canada and Mercado Libre.'},
+{id:'k2',n:'K2 Bumblebee',m:'Kepler',c:'China',cls:1,h:175,w:75,dof:'52',pay:NP,bat:NP,price:'RMB 248,000',st:'prod',note:'Listed as in mass production for industrial work.'},
+{id:'optimus',lay:{arm:7},part:1,kn:['arm'],hand:'22 DoF per hand (Gen 3, reported)',n:'Optimus',m:'Tesla',c:'US',cls:1,h:173,hs:'173 cm (previous gen)',w:57,ws:'57 kg (previous gen)',dof:NP,pay:'20 kg (previous gen)',bat:NP,price:'Not for sale',st:'early',note:'Gen 3 in early production at Fremont since Oct 2026; its specs are not revealed. Outside deliveries expected late 2027.'},
+{id:'figure03',lay:{arm:7},part:1,kn:['arm'],n:'Figure 03',m:'Figure AI',c:'US',cls:1,h:173,hs:'~173 cm (reported)',w:61,ws:'~61 kg (reported)',dof:NP,pay:NP,bat:'2.3 kWh, ~5 h',price:NP,st:'pilot',note:'Built at the BotQ factory. BMW Spartanburg is the named site.'},
+{id:'apollo',lay:{arm:6},part:1,kn:['arm'],n:'Apollo',m:'Apptronik',c:'US',cls:1,h:173,hs:'~173 cm',w:73,dof:NP,pay:'25 kg',bat:'~4 h, swappable',price:NP,st:'pilot',note:'Pilots with Mercedes-Benz, GXO and Jabil.'},
+{id:'a2',n:'A2',m:'AgiBot',c:'China',cls:1,h:169,w:69,dof:'40+',pay:NP,bat:'700 Wh, ~2 h',price:'Contact sales',st:'ship',note:'Maker reports 10,000 units built by March 2026.'},
+{id:'neo',lay:{arm:7},part:1,kn:['arm'],hand:'22 DoF per hand, plus 3 at the wrist',n:'NEO',m:'1X',c:'Norway / US',cls:1,h:168,w:30,ws:'~30 kg',dof:NP,pay:NP,bat:'~4 h',price:'$20,000 or $499/mo',st:'pre',note:'Home robot. No confirmed customer deliveries as of late Nov 2026.'},
+{id:'gr3',lay:{leg:6,arm:7,waist:3,head:2},hand:'Optional 12 DoF per hand',n:'GR-3',m:'Fourier',c:'China',cls:1,h:165,w:71,dof:'55',pay:'3 kg per arm',bat:'~3 h, hot-swap',price:'Above ¥200,000',st:'ship',note:'Shipping to businesses, with healthcare pilots.'},
+{id:'g1',lay:{leg:6,arm:5,waist:1,head:0},leg:.455,legs:'600 mm thigh + calf',nohand:1,hand:'None on base, optional 7 DoF three-finger',n:'G1',m:'Unitree',c:'China',cls:0,h:132,w:35,ws:'~35 kg',dof:'23 to 43',pay:'~2 kg',bat:'~2 h',price:'$13,500',st:'ship',note:'Base model is not programmable; the EDU version is.'},
+{id:'x2',lay:{leg:6,arm:5,waist:3,head:0},n:'X2',m:'AgiBot',c:'China',cls:0,h:131,hs:'~131 cm',w:35,dof:'25',pay:NP,bat:'~500 Wh, ~2 h',price:'From $29,999 (reseller)',st:'order',note:'Compact interaction and research platform.'},
+{id:'r1',lay:{leg:6,arm:5,waist:2,head:2},n:'R1',m:'Unitree',c:'China',cls:0,h:123,w:28,ws:'27 to 29 kg',dof:'24 to 26',pay:NP,bat:'~1 h',price:'From $4,900',st:'ship',note:'Shipping since April 2026.'},
+{id:'t1',lay:{leg:6,arm:4,waist:1,head:2},leg:.483,legs:'570 mm leg',nohand:1,hand:'None on base, optional gripper or 6 DoF hand',n:'T1',m:'Booster',c:'China',cls:0,h:118,w:30,ws:'~30 kg',dof:'23',pay:NP,bat:'~2 h walking',price:'From ~€39,000 (distributor)',st:'ship',note:'RoboCup platform, sold through distributors.'},
+{id:'k1',lay:{leg:6,arm:4,waist:0,head:2},nohand:1,hand:'None listed',n:'K1',m:'Booster',c:'China',cls:0,h:95,hs:'~95 cm',w:19.5,dof:'22',pay:NP,bat:'Up to 70 min',price:'From $11,998 (reseller)',st:'order',note:'Kid-size platform for classrooms, competitions and labs.'},
+{id:'bumi',n:'Bumi',m:'Noetix',c:'China',cls:0,h:94,w:12,dof:NP,pay:NP,bat:NP,price:'¥9,998',st:'pre',note:'STEM education robot, in presale.'}
+];
+var CLS=['Micro / small, about 1.3 m and under','Medium, human scale, 1.65 to 1.76 m','Large, 1.8 m and up'],STL={ship:'Shipping',prod:'In production',early:'Early production',pilot:'Pilot',pre:'Pre-order',order:'Orderable'};
+var uById={};UNITS.forEach(function(u){uById[u.id]=u});
+var byId={};SYS.forEach(function(s,i){byId[s.id]=s;s.num=('0'+(i+1)).slice(-2);s.inst=1;s.count=0;s.done=0;s.f=1;s.l=0});
 
-<div class="section">
-<h2>Architectural Differences (Real Designs)</h2>
-<div class="note">
-<strong>Actuation</strong>: Most platforms (Unitree, Figure, Optimus) use rotary electric motors + high-ratio reducers (harmonic or planetary). 1X NEO is an outlier with tendon-drive actuators for softer, safer motion.<br><br>
-<strong>Body</strong>: Rigid aluminum/composite frames dominate. NEO uses soft lattice polymer covering for home impact absorption and pinch-proof joints.<br><br>
-<strong>End effectors</strong>: Industrial robots like Digit use specialized tote/bin grippers. Research and general-purpose platforms (G1, Figure, Optimus) push multi-finger dexterous hands.<br><br>
-<strong>Sensors</strong>: G1 ships with depth camera + 3D LiDAR. NEO uses dual high-res stereo fisheye cameras. Industrial units prioritize reliability over high-DoF sensing.
-</div>
-</div>
+/* ---------- state ---------- */
+var boot=(window.claude&&window.claude.hot&&window.claude.hot.data)||{};
+var view=boot.view||'units',unit=uById[boot.unit]?boot.unit:'optimus',SY=1,LEGK=1,GEN={leg:6,arm:7,waist:1,head:2};
+var mode=boot.mode||'solid',sel=boot.sel||null,k=boot.k==null?10:boot.k,explode=boot.ex||0;
+if(boot.done)SYS.forEach(function(s){s.done=boot.done[s.id]||0});
+var test={on:false,t:0},scan={on:false,t:0},auto=null;
+var $=function(id){return document.getElementById(id)};
+var reduce=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-<div class="section">
-<h2>Robots by Size</h2>
-<h3>Micro / Small (~1.2–1.35 m)</h3>
-<table>
-<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
-<tr><td>Unitree G1</td><td>1.32 m</td><td>~35 kg</td><td>Low-inertia PMSM, optional Dex3-1 hands, LiDAR + depth cam</td><td>Shipping (~$13.5k+)</td></tr>
-<tr><td>Unitree R1</td><td>~1.20 m</td><td>~25 kg</td><td>Ultra-light entry</td><td>Shipping</td></tr>
-<tr><td>AgiBot X2</td><td>~1.31 m</td><td>~35 kg</td><td>Compact research</td><td>Shipping</td></tr>
-</table>
+/* ---------- three ---------- */
+var T=window.THREE,ok3d=!!T;
+var keyLight,ground,meshes=[],solid={},bp={},lineMat={},curl=[],J={},anchors={},renderer,scene,camera,controls,body,floorMats=[],dimLine,scanRing;
+function V(x,y,z){return new T.Vector3(x,y,z)}
+function build(){
+  var cv=$('gl');
+  renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  scene=new T.Scene();
+  camera=new T.PerspectiveCamera(34,1,.05,60);camera.position.set(2.35,1.35,3.35);
+  controls=new T.OrbitControls(camera,cv);controls.target.set(0,.78,0);controls.enablePan=false;controls.enableDamping=true;
+  controls.minDistance=.8;controls.maxDistance=10;controls.autoRotate=!reduce;controls.autoRotateSpeed=.7;
+  controls.addEventListener('start',function(){controls.autoRotate=false;$('hint').style.opacity=0});
+  scene.add(new T.HemisphereLight(0xffffff,0x2a2e34,.3));
+  var d1=new T.DirectionalLight(0xffffff,.9);d1.position.set(2,4.2,3);scene.add(d1);keyLight=d1;
+  d1.castShadow=true;d1.shadow.mapSize.set(1024,1024);d1.shadow.bias=-.0006;d1.shadow.radius=4;
+  var sc=d1.shadow.camera;sc.left=-1.8;sc.right=1.8;sc.top=2.4;sc.bottom=-1.2;sc.near=.5;sc.far=12;
+  /* studio environment for reflections: a dark room with three softboxes */
+  var es=new T.Scene();es.add(new T.Mesh(new T.BoxGeometry(12,12,12),new T.MeshBasicMaterial({color:0x202329,side:T.BackSide})));
+  [[0,5,0,6,6,0xffffff],[5,1.5,2.5,3,5,0xcfd8e6],[-5,1.5,-2.5,3,5,0xffa466],[0,1,-5.5,6,2,0x8fa0b8]].forEach(function(a){
+    var m=new T.Mesh(new T.PlaneGeometry(a[3],a[4]),new T.MeshBasicMaterial({color:a[5],side:T.DoubleSide}));m.position.set(a[0],a[1],a[2]);m.lookAt(0,1,0);es.add(m)});
+  scene.environment=new T.PMREMGenerator(renderer).fromScene(es,.03).texture;
+  ground=new T.Mesh(new T.PlaneGeometry(9,9).rotateX(-Math.PI/2),new T.ShadowMaterial({opacity:.55}));ground.position.y=-.002;ground.receiveShadow=true;scene.add(ground);
+  var d2=new T.DirectionalLight(0xff8a4a,.45);d2.position.set(-2.5,2,-3);scene.add(d2);
 
-<h3>Medium (Human-scale ~1.65–1.75 m)</h3>
-<table>
-<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
-<tr><td>1X NEO</td><td>1.68 m</td><td>~30 kg</td><td>Soft lattice polymer, tendon drives, IP68 hands, self-charge</td><td>Shipping 2026</td></tr>
-<tr><td>Figure 03</td><td>1.68 m</td><td>~60 kg</td><td>Electric, Helix AI for home tasks</td><td>Pilots</td></tr>
-<tr><td>Tesla Optimus</td><td>~1.73 m</td><td>~57 kg</td><td>Custom rotary + reducers, high-volume focus</td><td>Prototypes</td></tr>
-<tr><td>Agility Digit</td><td>1.75 m</td><td>65 kg</td><td>Specialized tote grippers, industrial RaaS, 65k+ hours</td><td>Production</td></tr>
-<tr><td>Apptronik Apollo</td><td>1.73 m</td><td>73 kg</td><td>Scalable industrial platform</td><td>Pilots</td></tr>
-</table>
+  SYS.forEach(function(s){
+    var col=new T.Color(s.c);
+    var PB={act:[.95,.32],red:[1,.22],frm:[.9,.48],bat:[.85,.38],sen:[.3,.2],hnd:[.9,.4],cpu:[.6,.5],har:[0,.85]}[s.id];
+    solid[s.id]=s.id==='sw'?new T.MeshBasicMaterial({color:col,toneMapped:false})
+      :s.id==='skn'?new T.MeshPhysicalMaterial({color:col,metalness:0,roughness:.42,clearcoat:.7,clearcoatRoughness:.22,side:T.DoubleSide,envMapIntensity:.6})
+      :new T.MeshStandardMaterial({color:col,metalness:PB[0],roughness:PB[1],envMapIntensity:1.25});
+    bp[s.id]=new T.MeshBasicMaterial({color:s.id==='sw'?0xffd84a:0x113c9c,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,toneMapped:false});
+    lineMat[s.id]=new T.LineBasicMaterial({color:0xffffff,transparent:true,toneMapped:false});
+  });
 
-<h3>Large (~1.80 m+)</h3>
-<table>
-<tr><th>Robot</th><th>Height</th><th>Mass</th><th>Key Design</th><th>Status</th></tr>
-<tr><td>Unitree H1/H2</td><td>1.80 m</td><td>47–70 kg</td><td>Higher torque, running-capable</td><td>Shipping</td></tr>
-<tr><td>Atlas (electric)</td><td>~1.90 m</td><td>~90 kg</td><td>360° continuous joints, extremely dynamic</td><td>Pilots</td></tr>
-</table>
-</div>
+  function grp(p,x,y,z){var g=new T.Group(),w=p.userData.w;g.position.set(x-w.x,y-w.y,z-w.z);g.userData.w=V(x,y,z);p.add(g);return g}
+  function put(p,geo,sys,w,ex,sc,th){
+    var m=new T.Mesh(geo,solid[sys]),pw=p.userData.w;m.position.set(w[0]-pw.x,w[1]-pw.y,w[2]-pw.z);
+    if(sc)m.scale.set(sc[0],sc[1],sc[2]);m.userData.sys=sys;m.castShadow=m.receiveShadow=true;p.add(m);
+    m.add(new T.LineSegments(new T.EdgesGeometry(geo,th||25),lineMat[sys]));
+    ex=ex||[0,0,0];meshes.push({m:m,sys:sys,base:m.position.clone(),ex:V(ex[0],ex[1],ex[2]),slot:SLOT});
+    if(!anchors[sys])anchors[sys]=m;return m}
+  function box(a,b,c){return new T.BoxGeometry(a,b,c)}
+  function cyl(r,l,ax,seg){var g=new T.CylinderGeometry(r,r,l,seg||24);if(ax==='x')g.rotateZ(Math.PI/2);if(ax==='z')g.rotateX(Math.PI/2);return g}
+  function tor(r,ax){var g=new T.TorusGeometry(r,.0035,6,28);if(ax==='x')g.rotateY(Math.PI/2);if(ax==='y')g.rotateX(Math.PI/2);return g}
+  function unit(part){byId[part].count++}
+  var SLOT=null;
+  function act(p,r,l,ax,w,d,slot){SLOT=slot||null;
+    var o={x:[1,0,0],y:[0,1,0],z:[0,0,1]}[ax],sg=(o[0]*d[0]+o[1]*d[1]+o[2]*d[2])<0?-1:1,off=sg*(l/2+.008);
+    put(p,cyl(r,l,ax),'act',w,[d[0]*.15,d[1]*.15,d[2]*.15]);unit('act');
+    put(p,cyl(r*1.14,.016,ax,12),'red',[w[0]+o[0]*off,w[1]+o[1]*off,w[2]+o[2]*off],[d[0]*.3,d[1]*.3,d[2]*.3]);unit('red');
+    put(p,tor(r*1.5,ax),'sw',w,[d[0]*.15,d[1]*.15,d[2]*.15]);unit('sw');SLOT=null}
+  function shell(p,rt,rb,h,w,zs,sx){
+    var f=new T.CylinderGeometry(rt,rb,h,16,1,true,-Math.PI/2,Math.PI),b=new T.CylinderGeometry(rt,rb,h,16,1,true,Math.PI/2,Math.PI);
+    put(p,f,'skn',w,[sx*.26,0,.8],[1,1,zs]);put(p,b,'skn',w,[sx*.26,0,-.8],[1,1,zs]);byId.skn.count+=2}
+  function tube(p,pts,ex){
+    var pw=p.userData.w,c=new T.CatmullRomCurve3(pts.map(function(a){return V(a[0]-pw.x,a[1]-pw.y,a[2]-pw.z)}));
+    var m=new T.Mesh(new T.TubeGeometry(c,14,.0065,6),solid.har);m.userData.sys='har';m.castShadow=true;p.add(m);
+    m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry,50),lineMat.har));
+    meshes.push({m:m,sys:'har',base:m.position.clone(),ex:V(ex[0],ex[1],ex[2])});unit('har')}
 
-<div class="section">
-<h2>Assembly Notes (Aligned with Real Architectures)</h2>
-<p>Full step-by-step is in the <a href="https://github.com/naps000/robotics/blob/main/ASSEMBLY.md">GitHub ASSEMBLY.md</a>. Key differences by design:</p>
-<ul>
-<li><strong>Rotary + harmonic platforms</strong> (most common): actuator modules → reducers → skeleton joints → sensors/compute → hands → covers.</li>
-<li><strong>Tendon systems</strong> (NEO-style): focus on soft outer structure first, then tensioning tendon drives and soft lattice covering.</li>
-<li><strong>Industrial logistics</strong> (Digit-style): prioritize specialized end effectors and power systems for continuous operation over general dexterity.</li>
-</ul>
-<p><a href="https://github.com/naps000/robotics">Full repo on GitHub</a></p>
-</div>
+  body=new T.Group();body.userData.w=V(0,0,0);scene.add(body);
+  var pel=grp(body,0,.92,0),upper=grp(pel,0,.92,0);J.pel=pel;J.upper=upper;
+  var torso=grp(upper,0,1.06,0),neck=grp(torso,0,1.52,0);J.waist=torso;J.neck=neck;
+
+  /* skin first so its anchor is the chest panel */
+  shell(torso,.2,.165,.44,[0,1.27,0],.6,0);
+  shell(upper,.165,.15,.15,[0,.975,0],.62,0);
+  put(neck,new T.SphereGeometry(.095,16,10,0,Math.PI),'skn',[0,1.63,0],[0,.1,.75],[.95,1.15,1.05],10);
+  put(neck,new T.SphereGeometry(.095,16,10,Math.PI,Math.PI),'skn',[0,1.63,0],[0,.1,-.75],[.95,1.15,1.05],10);byId.skn.count+=2;
+
+  /* frame */
+  [[upper,box(.26,.11,.14),[0,.98,0]],[torso,cyl(.028,.34,'y'),[0,1.26,-.04]],[torso,box(.36,.045,.12),[0,1.44,0]],
+   [torso,box(.018,.28,.11),[.155,1.28,0]],[torso,box(.018,.28,.11),[-.155,1.28,0]],[torso,box(.3,.025,.11),[0,1.13,0]],
+   [torso,cyl(.024,.07,'y'),[0,1.505,0]],[neck,box(.1,.13,.12),[0,1.635,0]]].forEach(function(a){put(a[0],a[1],'frm',a[2]);unit('frm')});
+
+  /* torso internals */
+  for(var r=0;r<2;r++)for(var i=0;i<7;i++){put(torso,cyl(.016,.19,'y',10),'bat',[-.105+i*.035,1.25,.018+r*.036],[0,0,.42]);unit('bat')}
+  put(torso,box(.25,.012,.08),'bat',[0,1.149,.036],[0,-.08,.42]);put(torso,box(.25,.012,.08),'bat',[0,1.351,.036],[0,.08,.42]);
+  put(torso,box(.12,.07,.006),'bat',[0,1.26,.078],[0,0,.54]);put(torso,box(.25,.2,.006),'bat',[0,1.25,-.006],[0,0,.32]);byId.bat.count+=4;
+  put(torso,box(.16,.12,.03),'cpu',[0,1.33,-.085],[0,0,-.42]);unit('cpu');
+  for(i=0;i<6;i++){put(torso,box(.004,.11,.014),'cpu',[-.06+i*.024,1.33,-.107],[0,0,-.52]);unit('cpu')}
+  put(torso,box(.1,.05,.012),'har',[0,1.17,-.075],[0,0,-.2]);unit('har');
+  tube(torso,[[0,1.2,-.075],[0,1.4,-.07],[0,1.56,-.05]],[0,0,-.2]);
+  tube(upper,[[0,1.14,-.075],[0,1.04,-.08],[0,.98,-.08]],[0,0,-.2]);
+
+  /* trunk joints + sensors */
+  act(upper,.055,.07,'y',[0,1.06,0],[0,0,1.4],['waist',1]);act(upper,.035,.05,'x',[.09,1.06,0],[1,0,.6],['waist',2]);act(upper,.035,.05,'z',[-.09,1.06,0],[-1,0,.6],['waist',3]);
+  act(torso,.03,.04,'y',[0,1.555,0],[0,1.2,0],['head',1]);act(neck,.022,.05,'x',[0,1.6,0],[1.2,.4,0],['head',2]);
+  put(neck,cyl(.014,.02,'z',8),'sen',[.03,1.65,.068],[0,.1,.34]);put(neck,cyl(.014,.02,'z',8),'sen',[-.03,1.65,.068],[0,.1,.34]);
+  put(upper,box(.04,.02,.04),'sen',[0,.98,.09],[0,0,.34]);byId.sen.count+=3;
+
+  [1,-1].forEach(function(sd){
+    var n=sd>0?'L':'R',x=.21*sd,lx=.1*sd;
+    /* arm */
+    act(torso,.05,.07,'x',[x,1.44,0],[sd,0,0],['arm',1]);
+    var sh=grp(torso,x,1.44,0);J['sh'+n]=sh;
+    act(sh,.036,.05,'z',[x,1.375,0],[sd*.6,0,-1],['arm',2]);
+    put(sh,box(.045,.2,.045),'frm',[x,1.26,0]);unit('frm');
+    shell(sh,.052,.044,.22,[x,1.26,0],1,sd*1.3);
+    act(sh,.038,.07,'x',[x,1.14,0],[sd,0,0],['arm',3]);act(sh,.03,.04,'y',[x,1.23,0],[sd,0,.5],['arm',4]);
+    tube(torso,[[.04*sd,1.19,-.075],[.12*sd,1.32,-.08],[.19*sd,1.43,-.07]],[0,0,-.2]);
+    tube(sh,[[x,1.4,-.045],[x+.012*sd,1.27,-.04],[x,1.16,-.045]],[sd*.1,0,-.2]);
+    var el=grp(sh,x,1.14,0);J['el'+n]=el;
+    put(el,box(.04,.19,.04),'frm',[x,1.005,0]);unit('frm');
+    shell(el,.044,.034,.2,[x,1.005,0],1,sd*1.3);
+    tube(el,[[x,1.1,-.04],[x+.01*sd,1,-.035],[x,.9,-.03]],[sd*.1,0,-.2]);
+    act(el,.028,.045,'y',[x,.895,0],[sd,-.4,0],['arm',5]);act(el,.022,.046,'x',[x,.94,0],[sd,0,0],['arm',6]);act(el,.022,.046,'z',[x,.975,0],[sd*.6,0,1],['arm',7]);
+    put(el,cyl(.03,.014,'y',10),'sen',[x,.86,0],[sd*.2,-.1,.3]);unit('sen');
+    /* hand */
+    var wr=grp(el,x,.85,0),hx=[sd*.14,-.2,0];SLOT=['hand',1];
+    put(wr,box(.026,.085,.078),'hnd',[x,.805,0],hx);unit('hnd');
+    [-.029,-.0097,.0097,.029].forEach(function(z){
+      var p=wr,y=.762;
+      [.034,.026,.02].forEach(function(len){p=grp(p,x,y,z);curl.push({p:p,sd:sd,ax:'z'});
+        put(p,box(.014,len-.003,.014),'hnd',[x,y-len/2,z],[hx[0],-.3,z*4]);unit('hnd');y-=len});
+      put(p,new T.SphereGeometry(.0075,6,4),'sen',[x,y+.002,z],[hx[0],-.4,z*4]);unit('sen')});
+    var th=grp(wr,x,.82,.04);curl.push({p:th,sd:sd,ax:'y'});
+    put(th,box(.014,.014,.03),'hnd',[x,.82,.056],[hx[0],-.2,.12]);put(th,box(.013,.013,.024),'hnd',[x,.82,.085],[hx[0],-.2,.16]);byId.hnd.count+=2;
+    put(th,new T.SphereGeometry(.0075,6,4),'sen',[x,.82,.1],[hx[0],-.2,.22]);unit('sen');SLOT=null;
+    /* leg */
+    act(pel,.045,.05,'z',[lx,.92,-.075],[sd*.5,0,-1],['leg',4]);
+    act(pel,.055,.08,'x',[lx,.92,0],[sd,0,0],['leg',1]);
+    tube(upper,[[0,.99,-.08],[lx*.6,.97,-.085],[lx,.94,-.11]],[0,0,-.2]);
+    var hip=grp(pel,lx,.92,0);J['hip'+n]=hip;act(hip,.04,.035,'y',[lx,.848,0],[sd,0,.5],['leg',5]);
+    put(hip,box(.06,.32,.06),'frm',[lx,.71,0]);unit('frm');
+    shell(hip,.078,.062,.3,[lx,.71,0],1,sd);
+    tube(hip,[[lx,.88,-.05],[lx,.7,-.045],[lx,.54,-.05]],[sd*.1,0,-.2]);
+    act(hip,.05,.08,'x',[lx,.5,0],[sd,0,0],['leg',2]);
+    var kn=grp(hip,lx,.5,0);J['kn'+n]=kn;
+    put(kn,box(.05,.31,.05),'frm',[lx,.295,0]);unit('frm');
+    shell(kn,.058,.044,.28,[lx,.295,0],1,sd);
+    tube(kn,[[lx,.46,-.04],[lx,.3,-.038],[lx,.13,-.04]],[sd*.1,0,-.2]);
+    act(kn,.035,.07,'x',[lx,.09,0],[sd,0,0],['leg',3]);act(kn,.026,.04,'z',[lx,.09,-.05],[sd*.5,0,-1],['leg',6]);
+    var an=grp(kn,lx,.09,0);J['an'+n]=an;
+    put(an,cyl(.03,.012,'y',10),'sen',[lx,.058,0],[sd*.3,0,.3]);unit('sen');
+    put(an,box(.085,.035,.23),'frm',[lx,.03,.04]);unit('frm');
+    put(an,box(.1,.05,.26),'skn',[lx,.027,.04],[sd*.26,0,.8]);unit('skn');
+  });
+
+  /* floor, dimension line, scan ring */
+  var gm=new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.1});floorMats.push(gm);
+  var grid=new T.GridHelper(4,16);grid.material=gm;scene.add(grid);
+  var pts=[];for(i=0;i<=64;i++){var a=i/64*Math.PI*2;pts.push(V(Math.cos(a)*.62,0,Math.sin(a)*.62))}
+  var pm=new T.LineBasicMaterial({color:0xff6a1a,transparent:true,opacity:.9});floorMats.push(pm);
+  scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),pm));
+  dimLine=new T.LineSegments(new T.BufferGeometry().setFromPoints([V(-.5,0,0),V(-.5,1.74,0),V(-.54,0,0),V(-.46,0,0),V(-.54,1.74,0),V(-.46,1.74,0)]),new T.LineBasicMaterial({color:0xffd84a}));
+  scene.add(dimLine);
+  var rp=[V(-.62,0,0),V(-.62,2,0)];for(i=0;i<=8;i++){rp.push(V(-.62,i*.25,0),V(-.62-(i%4?.03:.07),i*.25,0))}
+  var rm=new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5});floorMats.push(rm);
+  scene.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(rp),rm));
+  scanRing=new T.Mesh(new T.RingGeometry(.52,.55,64).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x7bd88f,side:T.DoubleSide,transparent:true,opacity:.9}));
+  scanRing.visible=false;scene.add(scanRing);
+
+  new ResizeObserver(resize).observe($('stage'));resize();
+  var down=null;
+  cv.addEventListener('pointerdown',function(e){down=[e.clientX,e.clientY]});
+  cv.addEventListener('pointerup',function(e){if(!down)return;var dx=e.clientX-down[0],dy=e.clientY-down[1];down=null;if(dx*dx+dy*dy<36)pick(e)});
+}
+function resize(){var s=$('stage'),w=s.clientWidth,h=s.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+var ray=ok3d&&new T.Raycaster();
+function pick(e){
+  var r=$('gl').getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},camera);
+  var list=meshes.filter(function(o){var s=byId[o.sys];return !o.off&&s.inst>.5&&(s.f>.01||s.l>.3||sel)}).map(function(o){return o.m});
+  var hits=ray.intersectObjects(list,false),hit=null;
+  for(var i=0;i<hits.length;i++){if(hits[i].object.userData.sys!==sel){hit=hits[i].object.userData.sys;break}}
+  select(hit);
+}
+
+/* ---------- look per mode ---------- */
+function applyLook(){
+  document.body.dataset.mode=mode;
+  ['solid','blue','xray'].forEach(function(m){$('m-'+m).setAttribute('aria-pressed',m===mode)});
+  if(!ok3d)return;
+  SYS.forEach(function(s){
+    var id=s.id,dim=sel&&sel!==id,f=1,l=0,lc=0xffffff,em=0;
+    if(mode==='solid'){f=dim?.05:1}
+    else if(mode==='xray'){f=id==='skn'?.07:id==='frm'?.25:.95;em=.5;l=.4;lc=0x4be3ff;if(dim){f*=.12;l=.04}else if(sel){lc=0xffffff;l=.9;f=Math.max(f,.5)}}
+    else{f=id==='skn'&&sel!=='skn'?0:1;l=id==='skn'&&!sel?.4:.9;lc=0xeaf2ff;if(dim){f=0;l=.1}else if(sel){lc=0xffd84a;l=1}}
+    s.f=f;s.l=l;lineMat[id].color.setHex(lc);
+    if(solid[id].emissive)solid[id].emissive.set(s.c).multiplyScalar(em);
+  });
+  meshes.forEach(function(o){o.m.material=mode==='blue'?bp[o.sys]:solid[o.sys]});
+  floorMats[0].color.setHex(mode==='xray'?0x4be3ff:0xffffff);floorMats[0].opacity=mode==='blue'?.22:.1;
+  floorMats[1].color.setHex(mode==='blue'?0xffd84a:mode==='xray'?0x4be3ff:0xff6a1a);
+  dimLine.visible=mode==='blue';keyLight.castShadow=ground.visible=mode==='solid'&&!sel;floorMats[2].color.setHex(mode==='xray'?0x4be3ff:0xffffff);
+}
+
+/* ---------- loop ---------- */
+function ss(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function pulse(t,a,b){return ss((t-a)/.8)*(1-ss((t-(b-.8))/.8))}
+var last=0,tmp=ok3d&&new T.Vector3();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(.05,(now-last)/1000||0);last=now;
+  var parts=0;
+  SYS.forEach(function(s){
+    var tg=(s.on||sel===s.id)?1:0;
+    if(s.inst!==tg){s.inst+=Math.sign(tg-s.inst)*dt*1.3;if(Math.abs(tg-s.inst)<.02)s.inst=tg;if(reduce)s.inst=tg}
+    var e=ss(s.inst),fo=s.f*e,lo=s.l*e,m=mode==='blue'?bp[s.id]:solid[s.id];
+    m.opacity=fo;m.transparent=fo<.999;m.depthWrite=fo>.5;m.visible=fo>.01;
+    lineMat[s.id].opacity=lo;lineMat[s.id].visible=lo>.01;s.e=e;
+    if(s.on)parts+=s.count;
+  });
+  for(var i=0;i<meshes.length;i++){var o=meshes[i],kx=explode+(1-byId[o.sys].e)*1.7;o.m.position.set(o.base.x+o.ex.x*kx,o.base.y+o.ex.y*kx,o.base.z+o.ex.z*kx)}
+  /* function test */
+  var sh=0,el=0,gr=0,sq=0,hd=0,ws=0;
+  if(test.on){test.t+=dt;var t=test.t;sh=pulse(t,.3,4.4)*1.25;el=pulse(t,1,4.4)*.85;gr=pulse(t,2,3.9)*1.2;sq=pulse(t,4.8,7.6)*.6;
+    hd=Math.sin(t*1.3)*.45*pulse(t,.2,8.8);ws=Math.sin(t*1.6)*.28*pulse(t,7.2,9.2);if(t>9.4){test.on=false;renderSheet()}}
+  ['L','R'].forEach(function(n){J['sh'+n].rotation.x=-sh;J['el'+n].rotation.x=-el;J['hip'+n].rotation.x=-sq;J['kn'+n].rotation.x=2*sq;J['an'+n].rotation.x=-sq});
+  J.neck.rotation.y=hd;J.waist.rotation.y=ws;body.position.y=-.83*(1-Math.cos(sq))*SY*LEGK;
+  for(i=0;i<curl.length;i++){var c=curl[i];if(c.ax==='z')c.p.rotation.z=-c.sd*gr*.85;else c.p.rotation.y=-c.sd*gr*.5}
+  /* final inspection scan */
+  if(scan.on){scan.t+=dt;scanRing.visible=true;scanRing.position.y=Math.min(1.8,scan.t*.72)*SY;scanRing.material.opacity=.9;
+    if(scan.t>2.6){scan.on=false;scanRing.visible=false;$('stamp').classList.add('on');setTimeout(function(){$('stamp').classList.remove('on')},2600)}}
+  controls.update();renderer.render(scene,camera);
+  /* overlays */
+  var st=$('stage'),w=st.clientWidth,h=st.clientHeight,tag=$('tag');
+  if(sel&&anchors[sel]){anchors[sel].getWorldPosition(tmp).project(camera);
+    tag.style.transform='translate('+Math.round((tmp.x*.5+.5)*w+22)+'px,'+Math.round((-tmp.y*.5+.5)*h-9)+'px)'}
+  else tag.style.transform='translate(-999px,-999px)';
+  if(mode==='blue'){tmp.set(-.5,.87*SY,0).project(camera);$('dim').style.transform='translate('+Math.round((tmp.x*.5+.5)*w-8)+'px,'+Math.round((-tmp.y*.5+.5)*h)+'px) translate(-100%,-50%)'}
+  $('hudParts').textContent=parts;
+}
+
+/* ---------- actions ---------- */
+function setK(n,quiet){
+  k=Math.max(0,Math.min(10,n));
+  SYS.forEach(function(s){s.on=false});
+  for(var i=0;i<k;i++)STAGES[i][1].forEach(function(id){byId[id].on=true});
+  if(k<9)test.on=false;
+  $('hudStage').textContent=k+'/10';
+  if(!quiet){if(k===9)runTest();if(k===10)runScan()}
+  renderRail();renderSheet();
+}
+function setExplode(v){
+  var prev=explode;explode=v;$('ex').value=Math.round(v*100);$('exv').textContent=Math.round(v*100)+'%';
+  if(v>0)test.on=false;
+  if(ok3d){tmp.copy(camera.position).sub(controls.target);tmp.multiplyScalar((1+.5*v)/(1+.5*prev));camera.position.copy(controls.target).add(tmp)}
+}
+function runTest(){if(k<8)return;setExplode(0);test.on=true;test.t=0;renderSheet()}
+function runScan(){setExplode(0);scan.on=true;scan.t=0}
+function select(id){sel=id||null;if(sel)test.on=false;$('tag').textContent=sel?byId[sel].num+' '+byId[sel].short:'';applyLook();renderRail();renderSheet();$('sheet').scrollTop=0}
+function setUnit(id){
+  var u=uById[id];unit=id;SY=u.h/174;
+  var b=Math.max(.84,Math.min(1.22,Math.sqrt(u.w/Math.pow(u.h/100,2)/19))),sx=SY*b;
+  $('unit').innerHTML='On the bay <b>'+u.m+' '+u.n+'</b>';$('blkUnit').textContent=u.m+' '+u.n;$('dim').textContent=(u.h/100).toFixed(2)+' m';
+  var lay={},kn=u.kn||(u.lay&&!u.part?['leg','arm','waist','head']:[]);for(var q in GEN)lay[q]=u.lay&&u.lay[q]!=null?u.lay[q]:GEN[q];
+  LEGK=(u.leg||.477)/.477;
+  if(ok3d){J.pel.position.y=.92*LEGK;J.upper.scale.y=(1.74-.92*LEGK)/.82;J.hipL.scale.y=J.hipR.scale.y=LEGK;
+    SYS.forEach(function(s){s.count=0});
+    meshes.forEach(function(o){o.off=!!o.slot&&o.slot[1]>(o.slot[0]==='hand'?(u.nohand?0:1):lay[o.slot[0]]);o.m.visible=!o.off;if(!o.off)byId[o.sys].count++})}
+  if(ok3d){body.scale.set(sx,SY,sx);dimLine.scale.y=SY;var dy=.78*Math.max(SY,.75)-controls.target.y;controls.target.y+=dy;camera.position.y+=dy}
+  test.on=false;renderSheet();
+}
+function stopAuto(){if(auto){clearInterval(auto);auto=null}}
+
+/* ---------- UI ---------- */
+function renderRail(){
+  var h='<button class="chip" id="chip-units" data-view="units" style="--c:var(--accent)" aria-pressed="'+(!sel&&view==='units')+'"><span class="sw"></span><span class="n">RB</span><span class="t">Robots</span></button>'
+   +'<button class="chip" id="chip-wo" data-view="wo" style="--c:var(--accent)" aria-pressed="'+(!sel&&view==='wo')+'"><span class="sw"></span><span class="n">WO</span><span class="t">Work order</span></button>';
+  SYS.forEach(function(s){h+='<button class="chip'+(s.on?'':' off')+'" id="chip-'+s.id+'" data-id="'+s.id+'" style="--c:'+s.c+'" aria-pressed="'+(sel===s.id)+'"><span class="sw"></span><span class="n">'+s.num+'</span><span class="t">'+s.short+'</span></button>'});
+  $('rail').innerHTML=h;
+}
+$('rail').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;if(b.dataset.view)view=b.dataset.view;select(b.dataset.id||null)});
+function renderSheet(){
+  var h='';
+  if(!sel&&view==='units'){
+    var u=uById[unit];
+    h+='<div class="head"><div class="big">'+u.h+'</div><h2>'+u.m+' '+u.n+'</h2></div>'
+     +'<div class="pills mono"><span class="st '+u.st+'">'+STL[u.st]+'</span><span class="pill">'+u.c+'</span><span class="pill">Height in cm, model scaled to match</span></div>'
+     +'<p class="lede">'+u.note+'</p><dl class="spec">';
+    [['Height',u.hs||u.h+' cm'],['Weight',u.ws||u.w+' kg'],['Degrees of freedom',u.dof],['Payload',u.pay],['Battery',u.bat],['Price',u.price]].forEach(function(a){h+='<div><dt>'+a[0]+'</dt><dd>'+a[1]+'</dd></div>'});
+    var lay=u.lay||{},kn=u.kn||(u.lay?['leg','arm','waist','head']:[]),jv=function(k){return kn.indexOf(k)<0?NP:lay[k]+(u.part?' (reported)':'')};
+    h+='</dl><h3>Joint layout</h3><dl class="spec" style="margin-top:0;border-top:0">';
+    [['Per leg',jv('leg')],['Per arm',jv('arm')],['Waist',jv('waist')],['Head',jv('head')],['Hands',u.hand||NP],['Leg length',u.legs||NP]].forEach(function(a){h+='<div><dt>'+a[0]+'</dt><dd>'+a[1]+'</dd></div>'});
+    h+='</dl><p class="lede">'+(!u.lay?'No joint breakdown is published for this robot. The bay shows a generic layout at its size.':u.part?'Only part of this layout is public. Joints marked not published are shown with a generic layout.':'Maker-published layout. The frame on the bay carries exactly these joints'+(u.nohand?', and no hands, as the base model ships':'')+'.')+'</p>';
+    h+='<div class="btns"><button class="btn go" id="b-wo">Open work order</button></div>';
+    CLS.forEach(function(c,ci){h+='<h3>'+c+'</h3><ul class="ros">';
+      UNITS.forEach(function(x){if(x.cls!==ci)return;h+='<li class="'+(x.id===unit?'cur':'')+'"><button data-unit="'+x.id+'" aria-pressed="'+(x.id===unit)+'"><span class="n">'+x.h+'</span><span>'+x.n+'<span class="m">'+x.m+', '+x.c+'</span></span><span class="mono st '+x.st+'">'+STL[x.st]+'</span></button></li>'});
+      h+='</ul>'});
+    h+='<p class="foot mono">Bipedal humanoids that are shipping, in production, in pilots or on pre-order. Specs are maker-published or press-reported, checked 8 Dec 2026. Each frame is a schematic built from the robot’s published height, mass, joint layout and leg length. It does not copy any maker’s exterior design. Size classes follow <a href="https://github.com/naps000/robotics/blob/main/ROBOTS.md">ROBOTS.md</a>.</p>';
+  }else if(!sel){
+    var nxt=k<10?STAGES[k][0]:null;
+    h+='<div class="head"><div class="big">WO</div><h2>Full rebuild, ten stages</h2></div>'
+     +'<p class="lede">Strip the unit to an empty bay, then put it back in the order the assembly doc integrates it. Tap any stage to jump there.</p>'
+     +'<div class="bar"><i style="width:'+k*10+'%"></i></div>'
+     +'<div class="btns"><button class="btn go" id="b-next"'+(k>=10?' disabled':'')+'>'+(nxt?'Install stage '+(k+1):'Unit complete')+'</button>'
+     +'<button class="btn" id="b-auto"'+(k>=10?' disabled':'')+'>'+(auto?'Pause':'Auto build')+'</button>'
+     +'<button class="btn" id="b-strip"'+(k===0?' disabled':'')+'>Strip to bare bay</button>'
+     +'<button class="btn" id="b-test"'+(k<8||test.on?' disabled':'')+'>'+(test.on?'Test running':'Run function test')+'</button></div>'
+     +'<h3>Integration sequence</h3><ol class="wo">';
+    STAGES.forEach(function(s,i){var c=i<k?'done':i===k?'next':'';h+='<li class="'+c+'"><button data-stage="'+(i+1)+'"><span class="n">'+('0'+(i+1)).slice(-2)+'</span><span>'+s[0]+'</span><span class="mono s">'+(i<k?'Done':i===k?'Next':'Queued')+'</span></button></li>'});
+    h+='</ol><p class="foot mono">Source: <a href="https://github.com/naps000/robotics/blob/main/ASSEMBLY.md">naps000/robotics ASSEMBLY.md</a>. The 3D unit is a schematic built from primitives, not CAD.</p>';
+  }else{
+    var s=byId[sel],stage=0;STAGES.forEach(function(g,i){if(g[1].indexOf(sel)>=0)stage=i+1});
+    h+='<div class="head"><div class="big">'+s.num+'</div><h2>'+s.name+'</h2></div>'
+     +'<p class="lede">'+s.role+'</p>'
+     +'<div class="pills mono"><span class="pill'+(s.on?' on':'')+'">'+(s.on?'Installed':'On the bench, preview')+'</span><span class="pill">'+s.count+' '+s.unit+' in this model</span><span class="pill">Goes on at stage '+('0'+stage).slice(-2)+'</span></div>'
+     +(sel==='sw'?'<div class="btns"><button class="btn go" id="b-test"'+(k<8?' disabled':'')+'>Run function test</button></div>':'')
+     +'<h3>Job card, point A to point B · '+s.done+'/5</h3>'
+     +'<div class="ab"><b>A</b><span>'+s.a+'</span></div><ol class="steps">';
+    s.steps.forEach(function(t,i){h+='<li class="'+(i<s.done?'done':'')+'"><button data-step="'+i+'" aria-pressed="'+(i<s.done)+'"><span>'+t+'</span></button></li>'});
+    h+='</ol><div class="ab" style="border-bottom:1px solid var(--line)'+(s.done===5?';color:var(--ok)':'')+'"><b'+(s.done===5?' style="color:var(--ok)"':'')+'>B</b><span>'+s.b+'</span></div>'
+     +'<h3>Fault watch</h3><ul class="faults">';
+    s.faults.forEach(function(f,i){h+='<li><code>F'+s.num+'.'+(i+1)+'</code><span>'+f+'</span></li>'});
+    h+='</ul><div class="btns"><button class="btn" id="b-back">Back</button></div>';
+  }
+  $('sheet').innerHTML=h;
+}
+$('sheet').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.unit){setUnit(b.dataset.unit);return}
+  if(b.id==='b-wo'){view='wo';select(null);return}
+  if(b.id==='b-next'){stopAuto();select(null);setK(k+1)}
+  else if(b.id==='b-strip'){stopAuto();setK(0)}
+  else if(b.id==='b-auto'){if(auto){stopAuto();renderSheet()}else{auto=setInterval(function(){if(k>=10){stopAuto();renderSheet();return}setK(k+1)},1500);setK(k+1)}}
+  else if(b.id==='b-test'){if(sel)select(null);runTest()}
+  else if(b.id==='b-back')select(null);
+  else if(b.dataset.stage){stopAuto();setK(+b.dataset.stage)}
+  else if(b.dataset.step){var s=byId[sel],i=+b.dataset.step;s.done=i<s.done?i:i+1;renderSheet()}
+});
+document.querySelector('.modes').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;mode=b.dataset.mode;applyLook()});
+$('ex').addEventListener('input',function(e){setExplode(e.target.value/100)});
+
+/* ---------- start ---------- */
+if(ok3d){try{build()}catch(err){ok3d=false;console.error(err)}}
+if(!ok3d){$('hint').innerHTML='3D view could not start on this device.<br>The job cards below still work.'}
+setK(k,true);if(sel)$('tag').textContent=byId[sel].num+' '+byId[sel].short;
+applyLook();setExplode(explode);setUnit(unit);
+if(ok3d)requestAnimationFrame(frame);else SYS.forEach(function(s){});
+if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(function(){var d={};SYS.forEach(function(s){d[s.id]=s.done});return{mode:mode,sel:sel,k:k,ex:explode,done:d,view:view,unit:unit}});
+})();
+</script>
 </body>
 </html>
