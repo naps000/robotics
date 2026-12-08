@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Humanoid Service Bay</title>
-<meta name="claude:search" content="An interactive 3D service bay for a humanoid robot. Orbit a schematic model, switch between actual, blueprint and x-ray views, pull the ten systems apart with an explode slider, tap parts to peel layers, and rebuild the unit stage by stage from a work order. Styled like a game HUD or mechanic shop terminal, with assembly steps and fault lists per component.">
+<meta name="claude:search" content="An interactive 3D service bay for a humanoid robot. Orbit a schematic model scaled to real production humanoids from a roster (micro, medium and large), switch between actual, blueprint and x-ray views, pull the ten systems apart with an explode slider, tap parts to peel layers, and rebuild the unit stage by stage from a work order. Styled like a game HUD or mechanic shop terminal, with assembly steps and fault lists per component.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Barlow+Semi+Condensed:wght@400;500;600&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -63,6 +63,7 @@ body[data-mode="solid"] .stage{background-image:radial-gradient(ellipse at 50% 3
 .explode label{color:var(--dim);white-space:nowrap}
 .explode output{min-width:4ch;text-align:right;color:var(--accent)}
 .explode input{flex:1;min-width:0;accent-color:var(--accent);height:24px}
+.unit{position:absolute;left:16px;top:54px;color:var(--ink);pointer-events:none}.unit b{color:var(--accent);font-weight:600}
 .tag{position:absolute;left:0;top:0;pointer-events:none;padding:4px 7px;background:var(--accent);color:var(--accent-ink);font:600 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;transform:translate(-999px,-999px)}
 .tag::before{content:"";position:absolute;left:-18px;top:50%;width:18px;height:1px;background:var(--accent)}
 .dim{position:absolute;left:0;top:0;pointer-events:none;color:var(--ink);white-space:nowrap;display:none;transform:translate(-999px,-999px)}
@@ -83,10 +84,11 @@ body[data-mode="blue"] .dim{display:block}
     <button id="m-blue" data-mode="blue" aria-pressed="false">Blueprint</button>
     <button id="m-xray" data-mode="xray" aria-pressed="false">X-ray</button>
   </div>
+  <div class="unit mono" id="unit"></div>
   <div class="hint mono" id="hint">Drag to orbit<br>Tap a part to peel a layer</div>
   <div class="tag" id="tag"></div>
-  <div class="dim mono" id="dim">1.74 m</div>
-  <div class="block mono"><span>Drawing</span><span>Humanoid, general arrangement</span><span>Source</span><span>ASSEMBLY.md</span><span>Scale</span><span>Schematic, not CAD</span></div>
+  <div class="dim mono" id="dim"></div>
+  <div class="block mono"><span>Unit</span><span id="blkUnit"></span><span>Source</span><span>ASSEMBLY.md</span><span>Scale</span><span>Schematic, not CAD</span></div>
   <div class="stamp" id="stamp">Cleared for deployment</div>
   <div class="explode">
     <label class="mono" for="ex">Explode</label>
@@ -145,6 +147,17 @@ body[data-mode="blue"] .dim{display:block}
 .wo li.done .n{color:var(--ok)}.wo li.done .s{color:var(--ok)}
 .wo li.next .n,.wo li.next .s{color:var(--accent)}
 .bar{height:6px;background:var(--line);margin-top:14px}.bar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:14px 0 0;border-top:1px solid var(--line)}
+.spec div{padding:7px 0;border-bottom:1px solid var(--line);min-width:0}
+.spec dt{font:400 10px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.spec dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.ros{list-style:none;margin:0;padding:0}
+.ros li{border-top:1px solid var(--line)}
+.ros button{display:grid;grid-template-columns:46px 1fr auto;gap:0 8px;width:100%;text-align:left;padding:8px 0;align-items:center}
+.ros .n{font:800 24px/1 var(--f-display);color:var(--dim)}
+.ros .m{display:block;color:var(--dim);font-size:13px}
+.ros li.cur .n{color:var(--accent)}.ros li.cur button{font-weight:600}
+.st{padding:3px 6px;border:1px solid var(--line);color:var(--dim)}.st.ship,.st.prod{border-color:var(--ok);color:var(--ok)}.st.early,.st.order{border-color:var(--accent);color:var(--accent)}
 .foot{margin-top:24px;color:var(--dim)}.foot a{color:var(--ink)}
 </style>
 <aside class="sheet" id="sheet" aria-live="polite"></aside>
@@ -212,10 +225,34 @@ var STAGES=[
  ['Skeleton + structural fasteners',['frm']],['Actuators + reducers into joints',['act','red']],['Battery and power distribution',['bat']],
  ['Wiring harness and electronics',['har']],['Sensors and compute',['sen','cpu']],['Hands and end effectors',['hnd']],
  ['Skin / covers',['skn']],['Software bring-up and calibration',['sw']],['Full functional and safety testing',[]],['Final inspection and packaging',[]]];
+var NP='Not published';
+var UNITS=[
+{id:'atlas',n:'Atlas (Electric)',m:'Boston Dynamics',c:'US',cls:2,h:190,w:90,dof:'56',pay:'50 kg peak / 30 kg sustained',bat:'4 h, swappable',price:NP,st:'prod',note:'IP67 rated. 2026 units are committed to Hyundai and Google DeepMind.'},
+{id:'h2',n:'H2',m:'Unitree',c:'China',cls:2,h:180,hs:'~180 cm',w:70,ws:'~70 kg',dof:'31',pay:NP,bat:'0.972 kWh, ~3 h',price:'$29,900',st:'ship',note:'Shipping since April 2026.'},
+{id:'h1',n:'H1',m:'Unitree',c:'China',cls:2,h:180,w:47,dof:'19',pay:'~30 kg (reported)',bat:'~1.5 h',price:'~$90,000',st:'ship',note:'Earlier full-size Unitree platform, still sold alongside the H2.'},
+{id:'walker',n:'Walker S2',m:'UBTECH',c:'China',cls:1,h:176,hs:'176 cm (press)',w:73,ws:'~73 kg (press)',dof:'52 (press)',pay:'15 kg',bat:'Dual hot-swap packs',price:'Enterprise quote',st:'ship',note:'Mass production since Nov 2025. 921 units in H1 2026. Airbus is a named customer.'},
+{id:'digit',n:'Digit',m:'Agility Robotics',c:'US',cls:1,h:175,w:65,ws:'~65 kg',dof:NP,pay:'16 kg',bat:'4 h',price:'Robots-as-a-service',st:'ship',note:'Deployed with GXO, Schaeffler, Toyota Canada and Mercado Libre.'},
+{id:'k2',n:'K2 Bumblebee',m:'Kepler',c:'China',cls:1,h:175,w:75,dof:'52',pay:NP,bat:NP,price:'RMB 248,000',st:'prod',note:'Listed as in mass production for industrial work.'},
+{id:'optimus',n:'Optimus',m:'Tesla',c:'US',cls:1,h:173,hs:'173 cm (previous gen)',w:57,ws:'57 kg (previous gen)',dof:NP,pay:'20 kg (previous gen)',bat:NP,price:'Not for sale',st:'early',note:'Gen 3 in early production at Fremont since Oct 2026; its specs are not revealed. Outside deliveries expected late 2027.'},
+{id:'figure03',n:'Figure 03',m:'Figure AI',c:'US',cls:1,h:173,hs:'~173 cm (reported)',w:61,ws:'~61 kg (reported)',dof:NP,pay:NP,bat:'2.3 kWh, ~5 h',price:NP,st:'pilot',note:'Built at the BotQ factory. BMW Spartanburg is the named site.'},
+{id:'apollo',n:'Apollo',m:'Apptronik',c:'US',cls:1,h:173,hs:'~173 cm',w:73,dof:NP,pay:'25 kg',bat:'~4 h, swappable',price:NP,st:'pilot',note:'Pilots with Mercedes-Benz, GXO and Jabil.'},
+{id:'a2',n:'A2',m:'AgiBot',c:'China',cls:1,h:169,w:69,dof:'40+',pay:NP,bat:'700 Wh, ~2 h',price:'Contact sales',st:'ship',note:'Maker reports 10,000 units built by March 2026.'},
+{id:'neo',n:'NEO',m:'1X',c:'Norway / US',cls:1,h:168,w:30,ws:'~30 kg',dof:NP,pay:NP,bat:'~4 h',price:'$20,000 or $499/mo',st:'pre',note:'Home robot. No confirmed customer deliveries as of late Nov 2026.'},
+{id:'gr3',n:'GR-3',m:'Fourier',c:'China',cls:1,h:165,w:71,dof:'55',pay:NP,bat:'~3 h, hot-swap',price:'Above ¥200,000',st:'ship',note:'Shipping to businesses, with healthcare pilots.'},
+{id:'g1',n:'G1',m:'Unitree',c:'China',cls:0,h:132,w:35,ws:'~35 kg',dof:'23 to 43',pay:'~2 kg',bat:'~2 h',price:'$13,500',st:'ship',note:'Base model is not programmable; the EDU version is.'},
+{id:'x2',n:'X2',m:'AgiBot',c:'China',cls:0,h:131,hs:'~131 cm',w:35,dof:'25',pay:NP,bat:'~500 Wh, ~2 h',price:'From $29,999 (reseller)',st:'order',note:'Compact interaction and research platform.'},
+{id:'r1',n:'R1',m:'Unitree',c:'China',cls:0,h:123,w:28,ws:'27 to 29 kg',dof:'24 to 26',pay:NP,bat:'~1 h',price:'From $4,900',st:'ship',note:'Shipping since April 2026.'},
+{id:'t1',n:'T1',m:'Booster',c:'China',cls:0,h:118,w:30,ws:'~30 kg',dof:'23',pay:NP,bat:'~2 h walking',price:'From ~€39,000 (distributor)',st:'ship',note:'RoboCup platform, sold through distributors.'},
+{id:'k1',n:'K1',m:'Booster',c:'China',cls:0,h:95,hs:'~95 cm',w:19.5,dof:'22',pay:NP,bat:'Up to 70 min',price:'From $11,998 (reseller)',st:'order',note:'Kid-size platform for classrooms, competitions and labs.'},
+{id:'bumi',n:'Bumi',m:'Noetix',c:'China',cls:0,h:94,w:12,dof:NP,pay:NP,bat:NP,price:'¥9,998',st:'pre',note:'STEM education robot, in presale.'}
+];
+var CLS=['Micro / small, about 1.3 m and under','Medium, human scale, 1.65 to 1.76 m','Large, 1.8 m and up'],STL={ship:'Shipping',prod:'In production',early:'Early production',pilot:'Pilot',pre:'Pre-order',order:'Orderable'};
+var uById={};UNITS.forEach(function(u){uById[u.id]=u});
 var byId={};SYS.forEach(function(s,i){byId[s.id]=s;s.num=('0'+(i+1)).slice(-2);s.inst=1;s.count=0;s.done=0;s.f=1;s.l=0});
 
 /* ---------- state ---------- */
 var boot=(window.claude&&window.claude.hot&&window.claude.hot.data)||{};
+var view=boot.view||'units',unit=uById[boot.unit]?boot.unit:'optimus',SY=1;
 var mode=boot.mode||'solid',sel=boot.sel||null,k=boot.k==null?10:boot.k,explode=boot.ex||0;
 if(boot.done)SYS.forEach(function(s){s.done=boot.done[s.id]||0});
 var test={on:false,t:0},scan={on:false,t:0},auto=null;
@@ -232,8 +269,8 @@ function build(){
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
   renderer.outputEncoding=T.sRGBEncoding;
   scene=new T.Scene();
-  camera=new T.PerspectiveCamera(34,1,.05,60);camera.position.set(2.05,1.4,2.95);
-  controls=new T.OrbitControls(camera,cv);controls.target.set(0,.9,0);controls.enablePan=false;controls.enableDamping=true;
+  camera=new T.PerspectiveCamera(34,1,.05,60);camera.position.set(2.35,1.35,3.35);
+  controls=new T.OrbitControls(camera,cv);controls.target.set(0,.78,0);controls.enablePan=false;controls.enableDamping=true;
   controls.minDistance=.8;controls.maxDistance=10;controls.autoRotate=!reduce;controls.autoRotateSpeed=.7;
   controls.addEventListener('start',function(){controls.autoRotate=false;$('hint').style.opacity=0});
   scene.add(new T.HemisphereLight(0xffffff,0x2a2e34,.7));
@@ -358,6 +395,9 @@ function build(){
   scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),pm));
   dimLine=new T.LineSegments(new T.BufferGeometry().setFromPoints([V(-.5,0,0),V(-.5,1.74,0),V(-.54,0,0),V(-.46,0,0),V(-.54,1.74,0),V(-.46,1.74,0)]),new T.LineBasicMaterial({color:0xffd84a}));
   scene.add(dimLine);
+  var rp=[V(-.62,0,0),V(-.62,2,0)];for(i=0;i<=8;i++){rp.push(V(-.62,i*.25,0),V(-.62-(i%4?.03:.07),i*.25,0))}
+  var rm=new T.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5});floorMats.push(rm);
+  scene.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(rp),rm));
   scanRing=new T.Mesh(new T.RingGeometry(.52,.55,64).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x7bd88f,side:T.DoubleSide,transparent:true,opacity:.9}));
   scanRing.visible=false;scene.add(scanRing);
 
@@ -393,7 +433,7 @@ function applyLook(){
   meshes.forEach(function(o){o.m.material=mode==='blue'?bp[o.sys]:solid[o.sys]});
   floorMats[0].color.setHex(mode==='xray'?0x4be3ff:0xffffff);floorMats[0].opacity=mode==='blue'?.22:.1;
   floorMats[1].color.setHex(mode==='blue'?0xffd84a:mode==='xray'?0x4be3ff:0xff6a1a);
-  dimLine.visible=mode==='blue';
+  dimLine.visible=mode==='blue';floorMats[2].color.setHex(mode==='xray'?0x4be3ff:0xffffff);
 }
 
 /* ---------- loop ---------- */
@@ -418,10 +458,10 @@ function frame(now){
   if(test.on){test.t+=dt;var t=test.t;sh=pulse(t,.3,4.4)*1.25;el=pulse(t,1,4.4)*.85;gr=pulse(t,2,3.9)*1.2;sq=pulse(t,4.8,7.6)*.6;
     hd=Math.sin(t*1.3)*.45*pulse(t,.2,8.8);ws=Math.sin(t*1.6)*.28*pulse(t,7.2,9.2);if(t>9.4){test.on=false;renderSheet()}}
   ['L','R'].forEach(function(n){J['sh'+n].rotation.x=-sh;J['el'+n].rotation.x=-el;J['hip'+n].rotation.x=-sq;J['kn'+n].rotation.x=2*sq;J['an'+n].rotation.x=-sq});
-  J.neck.rotation.y=hd;J.waist.rotation.y=ws;body.position.y=-.83*(1-Math.cos(sq));
+  J.neck.rotation.y=hd;J.waist.rotation.y=ws;body.position.y=-.83*(1-Math.cos(sq))*SY;
   for(i=0;i<curl.length;i++){var c=curl[i];if(c.ax==='z')c.p.rotation.z=-c.sd*gr*.85;else c.p.rotation.y=-c.sd*gr*.5}
   /* final inspection scan */
-  if(scan.on){scan.t+=dt;scanRing.visible=true;scanRing.position.y=Math.min(1.8,scan.t*.72);scanRing.material.opacity=.9;
+  if(scan.on){scan.t+=dt;scanRing.visible=true;scanRing.position.y=Math.min(1.8,scan.t*.72)*SY;scanRing.material.opacity=.9;
     if(scan.t>2.6){scan.on=false;scanRing.visible=false;$('stamp').classList.add('on');setTimeout(function(){$('stamp').classList.remove('on')},2600)}}
   controls.update();renderer.render(scene,camera);
   /* overlays */
@@ -429,7 +469,7 @@ function frame(now){
   if(sel&&anchors[sel]){anchors[sel].getWorldPosition(tmp).project(camera);
     tag.style.transform='translate('+Math.round((tmp.x*.5+.5)*w+22)+'px,'+Math.round((-tmp.y*.5+.5)*h-9)+'px)'}
   else tag.style.transform='translate(-999px,-999px)';
-  if(mode==='blue'){tmp.set(-.5,.87,0).project(camera);$('dim').style.transform='translate('+Math.round((tmp.x*.5+.5)*w-8)+'px,'+Math.round((-tmp.y*.5+.5)*h)+'px) translate(-100%,-50%)'}
+  if(mode==='blue'){tmp.set(-.5,.87*SY,0).project(camera);$('dim').style.transform='translate('+Math.round((tmp.x*.5+.5)*w-8)+'px,'+Math.round((-tmp.y*.5+.5)*h)+'px) translate(-100%,-50%)'}
   $('hudParts').textContent=parts;
 }
 
@@ -451,18 +491,37 @@ function setExplode(v){
 function runTest(){if(k<8)return;setExplode(0);test.on=true;test.t=0;renderSheet()}
 function runScan(){setExplode(0);scan.on=true;scan.t=0}
 function select(id){sel=id||null;if(sel)test.on=false;$('tag').textContent=sel?byId[sel].num+' '+byId[sel].short:'';applyLook();renderRail();renderSheet();$('sheet').scrollTop=0}
+function setUnit(id){
+  var u=uById[id];unit=id;SY=u.h/174;
+  var b=Math.max(.84,Math.min(1.22,Math.sqrt(u.w/Math.pow(u.h/100,2)/19))),sx=SY*b;
+  $('unit').innerHTML='On the bay <b>'+u.m+' '+u.n+'</b>';$('blkUnit').textContent=u.m+' '+u.n;$('dim').textContent=(u.h/100).toFixed(2)+' m';
+  if(ok3d){body.scale.set(sx,SY,sx);dimLine.scale.y=SY;var dy=.78*Math.max(SY,.75)-controls.target.y;controls.target.y+=dy;camera.position.y+=dy}
+  test.on=false;renderSheet();
+}
 function stopAuto(){if(auto){clearInterval(auto);auto=null}}
 
 /* ---------- UI ---------- */
 function renderRail(){
-  var h='<button class="chip" id="chip-wo" style="--c:var(--accent)" aria-pressed="'+(!sel)+'"><span class="sw"></span><span class="n">WO</span><span class="t">Work order</span></button>';
+  var h='<button class="chip" id="chip-units" data-view="units" style="--c:var(--accent)" aria-pressed="'+(!sel&&view==='units')+'"><span class="sw"></span><span class="n">RB</span><span class="t">Robots</span></button>'
+   +'<button class="chip" id="chip-wo" data-view="wo" style="--c:var(--accent)" aria-pressed="'+(!sel&&view==='wo')+'"><span class="sw"></span><span class="n">WO</span><span class="t">Work order</span></button>';
   SYS.forEach(function(s){h+='<button class="chip'+(s.on?'':' off')+'" id="chip-'+s.id+'" data-id="'+s.id+'" style="--c:'+s.c+'" aria-pressed="'+(sel===s.id)+'"><span class="sw"></span><span class="n">'+s.num+'</span><span class="t">'+s.short+'</span></button>'});
   $('rail').innerHTML=h;
 }
-$('rail').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;select(b.dataset.id||null)});
+$('rail').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;if(b.dataset.view)view=b.dataset.view;select(b.dataset.id||null)});
 function renderSheet(){
   var h='';
-  if(!sel){
+  if(!sel&&view==='units'){
+    var u=uById[unit];
+    h+='<div class="head"><div class="big">'+u.h+'</div><h2>'+u.m+' '+u.n+'</h2></div>'
+     +'<div class="pills mono"><span class="st '+u.st+'">'+STL[u.st]+'</span><span class="pill">'+u.c+'</span><span class="pill">Height in cm, model scaled to match</span></div>'
+     +'<p class="lede">'+u.note+'</p><dl class="spec">';
+    [['Height',u.hs||u.h+' cm'],['Weight',u.ws||u.w+' kg'],['Degrees of freedom',u.dof],['Payload',u.pay],['Battery',u.bat],['Price',u.price]].forEach(function(a){h+='<div><dt>'+a[0]+'</dt><dd>'+a[1]+'</dd></div>'});
+    h+='</dl><div class="btns"><button class="btn go" id="b-wo">Open work order</button></div>';
+    CLS.forEach(function(c,ci){h+='<h3>'+c+'</h3><ul class="ros">';
+      UNITS.forEach(function(x){if(x.cls!==ci)return;h+='<li class="'+(x.id===unit?'cur':'')+'"><button data-unit="'+x.id+'" aria-pressed="'+(x.id===unit)+'"><span class="n">'+x.h+'</span><span>'+x.n+'<span class="m">'+x.m+', '+x.c+'</span></span><span class="mono st '+x.st+'">'+STL[x.st]+'</span></button></li>'});
+      h+='</ul>'});
+    h+='<p class="foot mono">Bipedal humanoids that are shipping, in production, in pilots or on pre-order. Specs are maker-published or press-reported, checked 8 Dec 2026. The 3D unit is one schematic scaled to each robot’s height and mass. It does not copy any maker’s exterior design. Size classes follow <a href="https://github.com/naps000/robotics/blob/main/ROBOTS.md">ROBOTS.md</a>.</p>';
+  }else if(!sel){
     var nxt=k<10?STAGES[k][0]:null;
     h+='<div class="head"><div class="big">WO</div><h2>Full rebuild, ten stages</h2></div>'
      +'<p class="lede">Strip the unit to an empty bay, then put it back in the order the assembly doc integrates it. Tap any stage to jump there.</p>'
@@ -486,12 +545,14 @@ function renderSheet(){
     h+='</ol><div class="ab" style="border-bottom:1px solid var(--line)'+(s.done===5?';color:var(--ok)':'')+'"><b'+(s.done===5?' style="color:var(--ok)"':'')+'>B</b><span>'+s.b+'</span></div>'
      +'<h3>Fault watch</h3><ul class="faults">';
     s.faults.forEach(function(f,i){h+='<li><code>F'+s.num+'.'+(i+1)+'</code><span>'+f+'</span></li>'});
-    h+='</ul><div class="btns"><button class="btn" id="b-back">Back to work order</button></div>';
+    h+='</ul><div class="btns"><button class="btn" id="b-back">Back</button></div>';
   }
   $('sheet').innerHTML=h;
 }
 $('sheet').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.unit){setUnit(b.dataset.unit);return}
+  if(b.id==='b-wo'){view='wo';select(null);return}
   if(b.id==='b-next'){stopAuto();select(null);setK(k+1)}
   else if(b.id==='b-strip'){stopAuto();setK(0)}
   else if(b.id==='b-auto'){if(auto){stopAuto();renderSheet()}else{auto=setInterval(function(){if(k>=10){stopAuto();renderSheet();return}setK(k+1)},1500);setK(k+1)}}
@@ -507,9 +568,9 @@ $('ex').addEventListener('input',function(e){setExplode(e.target.value/100)});
 if(ok3d){try{build()}catch(err){ok3d=false;console.error(err)}}
 if(!ok3d){$('hint').innerHTML='3D view could not start on this device.<br>The job cards below still work.'}
 setK(k,true);if(sel)$('tag').textContent=byId[sel].num+' '+byId[sel].short;
-applyLook();setExplode(explode);
+applyLook();setExplode(explode);setUnit(unit);
 if(ok3d)requestAnimationFrame(frame);else SYS.forEach(function(s){});
-if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(function(){var d={};SYS.forEach(function(s){d[s.id]=s.done});return{mode:mode,sel:sel,k:k,ex:explode,done:d}});
+if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(function(){var d={};SYS.forEach(function(s){d[s.id]=s.done});return{mode:mode,sel:sel,k:k,ex:explode,done:d,view:view,unit:unit}});
 })();
 </script>
 </body>
