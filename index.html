@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Robotics - Humanoid Assembly</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1, h2 { color: #1a1a1a; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #eee; padding-bottom: 0.5rem; }
+    ul { padding-left: 1.2rem; }
+    li { margin: 0.3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Robotics Project</h1>
+  <p>Humanoid robot (Optimus-like) — Assembly Components & Potential Problems</p>
+
+  <h2>Rotary Actuators / Joint Motors</h2>
+  <ul>
+    <li>Overheating under continuous load</li>
+    <li>Torque drop at high speeds</li>
+    <li>Backlash and precision loss</li>
+    <li>High power draw / low efficiency</li>
+    <li>Durability under millions of cycles</li>
+    <li>Scaling cost and supply chain</li>
+  </ul>
+
+  <h2>Harmonic Drives / Reducers</h2>
+  <ul>
+    <li>Wear and increasing backlash over time</li>
+    <li>Noise and vibration</li>
+    <li>Limited lifespan under peak torque</li>
+    <li>Tight manufacturing tolerances required</li>
+    <li>Heat generation in continuous use</li>
+  </ul>
+
+  <h2>Structural Frame / Skeleton</h2>
+  <ul>
+    <li>Strength-to-weight ratio tradeoffs</li>
+    <li>Vibration and resonance issues</li>
+    <li>Fatigue cracking at joints</li>
+    <li>Assembly tolerance stack-up</li>
+    <li>Material cost at volume</li>
+  </ul>
+
+  <h2>Battery Pack / Power System</h2>
+  <ul>
+    <li>Limited energy density → short runtime</li>
+    <li>Thermal runaway / safety risk</li>
+    <li>Weight penalty</li>
+    <li>Slow charging</li>
+    <li>Cycle life degradation</li>
+    <li>Cooling system complexity</li>
+  </ul>
+
+  <h2>Sensors (IMUs, Force/Torque, Cameras, Tactile)</h2>
+  <ul>
+    <li>Drift and calibration loss</li>
+    <li>Sensor noise and latency</li>
+    <li>Environmental sensitivity (dust, lighting, temperature)</li>
+    <li>High cost of high-precision units</li>
+    <li>Data fusion complexity</li>
+    <li>Failure modes under impact or overload</li>
+  </ul>
+
+  <h2>Dexterous Hands / End Effectors</h2>
+  <ul>
+    <li>High degrees of freedom → control difficulty</li>
+    <li>Grip reliability on varied objects</li>
+    <li>Finger durability and wear</li>
+    <li>Cost and complexity of actuators in small space</li>
+    <li>Limited payload</li>
+    <li>Tactile sensing integration challenges</li>
+  </ul>
+
+  <h2>Compute / AI Hardware</h2>
+  <ul>
+    <li>Power consumption and heat</li>
+    <li>Real-time latency for control loops</li>
+    <li>Cost of capable edge AI chips</li>
+    <li>Software-hardware integration issues</li>
+    <li>Thermal throttling under load</li>
+  </ul>
+
+  <h2>Wiring Harness / Electronics</h2>
+  <ul>
+    <li>Connection reliability under motion/flex</li>
+    <li>Weight and routing complexity</li>
+    <li>EMI / signal integrity</li>
+    <li>Single points of failure</li>
+    <li>Assembly time and error rate</li>
+  </ul>
+
+  <h2>Skin / Outer Covering</h2>
+  <ul>
+    <li>Durability and abrasion resistance</li>
+    <li>Waterproofing vs breathability</li>
+    <li>Integration with tactile sensors</li>
+    <li>Maintenance and replacement</li>
+    <li>Aesthetic vs functional tradeoffs</li>
+  </ul>
+
+  <h2>Software / Control Stack</h2>
+  <ul>
+    <li>Locomotion stability on uneven terrain</li>
+    <li>Manipulation success rate in unstructured environments</li>
+    <li>Safety (collision avoidance, force limiting)</li>
+    <li>Sim-to-real gap</li>
+    <li>AI error rates and recovery</li>
+    <li>OTA update reliability and rollback</li>
+  </ul>
+
+  <p><a href="https://github.com/naps000/robotics">GitHub Repo</a></p>
+</body>
+</html>
