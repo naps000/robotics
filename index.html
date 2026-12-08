@@ -360,15 +360,15 @@ function build(){
   function buildArm(side){
     var s=side;
     var shoulder=grp(torso,s*.23,1.44,0);
-    J['sh'+s]=shoulder;
+    J['sh'+ (s>0?'L':'R')]=shoulder;
     put(shoulder,cyl(.048,.3,'y',22),'frm',[s*.018,1.3,0],null,null,12);unit('frm');
     act(shoulder,.052,.065,'y',[s*.018,1.4,0],[0,1,0]);
     var elbow=grp(shoulder,s*.018,1.2,0);
-    J['el'+s]=elbow;
+    J['el'+ (s>0?'L':'R')]=elbow;
     put(elbow,cyl(.04,.28,'y',20),'frm',[s*.012,1.06,0]);unit('frm');
     act(elbow,.044,.055,'y',[s*.012,1.14,0],[0,1,0]);
     var wrist=grp(elbow,s*.012,.94,0);
-    J['wr'+s]=wrist;
+    J['wr'+ (s>0?'L':'R')]=wrist;
     put(wrist,box(.09,.045,.07),[s*.008,.9,0]);unit('frm');
     for(var f=0;f<5;f++){
       var fx=s*(.015+f*.014);
@@ -382,15 +382,15 @@ function build(){
   function buildLeg(side){
     var s=side;
     var hip=grp(pel,s*.13,.92,0);
-    J['hp'+s]=hip;
+    J['hip'+ (s>0?'L':'R')]=hip;
     put(hip,cyl(.058,.34,'y',22),'frm',[s*.008,.78,0]);unit('frm');
     act(hip,.062,.075,'y',[s*.008,.9,0],[0,1,0]);
     var knee=grp(hip,s*.008,.62,0);
-    J['kn'+s]=knee;
+    J['kn'+ (s>0?'L':'R')]=knee;
     put(knee,cyl(.05,.32,'y',20),'frm',[s*.006,.46,0]);unit('frm');
     act(knee,.052,.065,'y',[s*.006,.56,0],[0,1,0]);
     var ankle=grp(knee,s*.006,.32,0);
-    J['an'+s]=ankle;
+    J['an'+ (s>0?'L':'R')]=ankle;
     put(ankle,box(.11,.045,.18),[s*.004,.23,.05]);unit('frm');
     put(ankle,box(.07,.025,.09),[s*.004,.19,.09]);unit('frm');
   }
