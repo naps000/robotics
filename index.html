@@ -165,6 +165,7 @@ body[data-mode="blue"] .dim{display:block}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
 "use strict";
@@ -283,6 +284,28 @@ function build(){
   [[0,5,0,6,6,0xffffff],[5,1.5,2.5,3,5,0xcfd8e6],[-5,1.5,-2.5,3,5,0xffa466],[0,1,-5.5,6,2,0x8fa0b8]].forEach(function(a){
     var m=new T.Mesh(new T.PlaneGeometry(a[3],a[4]),new T.MeshBasicMaterial({color:a[5],side:T.DoubleSide}));m.position.set(a[0],a[1],a[2]);m.lookAt(0,1,0);es.add(m)});
   scene.environment=new T.PMREMGenerator(renderer).fromScene(es,.03).texture;
+  // Load Sculta-generated humanoid
+  var loader = new T.GLTFLoader();
+  loader.load("humanoid.glb", function(gltf) {
+    var model = gltf.scene;
+    model.scale.set(1,1,1);
+    model.position.set(0,0,0);
+    scene.add(model);
+    model.traverse(function(child) {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        meshes.push({m:child,sys:"skn",base:child.position.clone(),ex:V(0,0,0)});
+      }
+    });
+    ok3d = true;
+    requestAnimationFrame(frame);
+  }, undefined, function(err) {
+    console.error("GLB load failed", err);
+    ok3d = false;
+    $("hint").innerHTML = "Sculta model could not load.<br>Primitives fallback disabled.";
+  });
+
   ground=new T.Mesh(new T.PlaneGeometry(9,9).rotateX(-Math.PI/2),new T.ShadowMaterial({opacity:.55}));ground.position.y=-.002;ground.receiveShadow=true;scene.add(ground);
   var d2=new T.DirectionalLight(0xff8a4a,.45);d2.position.set(-2.5,2,-3);scene.add(d2);
 
@@ -587,7 +610,8 @@ document.querySelector('.modes').addEventListener('click',function(e){var b=e.ta
 $('ex').addEventListener('input',function(e){setExplode(e.target.value/100)});
 
 /* ---------- start ---------- */
-if(ok3d){try{build()}catch(err){ok3d=false;console.error(err)}}
+// primitives disabled; using Sculta GLB
+ok3d=false;
 if(!ok3d){$('hint').innerHTML='3D view could not start on this device.<br>The job cards below still work.'}
 setK(k,true);if(sel)$('tag').textContent=byId[sel].num+' '+byId[sel].short;
 applyLook();setExplode(explode);setUnit(unit);
